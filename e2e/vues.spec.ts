@@ -900,6 +900,6 @@ test('options d’affichage : pleine largeur, taille et police des pages, densit
   await expect.poll(async () => (await espace.rangee('Intégration').boundingBox())!.height).toBeLessThanOrEqual(29)
 
   // Gardées sur la machine, jamais dans le dossier.
-  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('mdbase.affichage')))!)).toEqual({ pleineLargeur: true, taille: 'grande', police: 'serif', densite: 'compacte' })
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('mdbase.affichage')))!)).toEqual({ theme: 'systeme', pleineLargeur: true, taille: 'grande', police: 'serif', densite: 'compacte' })
   expect(await espace.lire('_wiki/notes--wnote001.md')).toContain('titre: Notes\n---\nUn texte')
 })

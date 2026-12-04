@@ -3,6 +3,7 @@ import { test } from '@playwright/test'
 // Atelier de design : l'inventaire des écrans principaux, pris sur la démo,
 // pour comparer avant / après chaque lot. Hors de la suite normale :
 //   ATELIER=1 ATELIER_DOSSIER=<dossier> npx playwright test atelier
+// ATELIER_THEME=sombre : les mêmes écrans avec le système en thème sombre.
 // Écrit <dossier>/<nn>-<écran>.png (par défaut docs/atelier/, ignoré par git).
 
 test.skip(!process.env.ATELIER, 'seulement avec ATELIER=1')
@@ -17,6 +18,7 @@ test('inventaire des écrans', async ({ page }) => {
   }
   await page.clock.setFixedTime(new Date('2026-09-24T10:00:00'))
   await page.setViewportSize({ width: 1440, height: 900 })
+  if (process.env.ATELIER_THEME === 'sombre') await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('./')
   await capture('accueil')
   await page.getByRole('button', { name: /Essayer avec la démo|Reprendre la démo/ }).click()

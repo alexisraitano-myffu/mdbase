@@ -40,10 +40,10 @@ export function GraphiqueAnalyse({ bloc, resultat, schemas }: { bloc: BlocAnalys
   useEffect(() => {
     const dessiner = () => graphique.current?.setOption(optionGraphique(bloc, resultat, schemas, theme()), { notMerge: true })
     dessiner()
-    // Thème clair ou sombre : les couleurs du texte et des traits suivent.
-    const sombre = matchMedia('(prefers-color-scheme: dark)')
-    sombre.addEventListener('change', dessiner)
-    return () => sombre.removeEventListener('change', dessiner)
+    // Thème clair ou sombre (`data-theme` sur <html>) : les couleurs du texte et des traits suivent.
+    const suivi = new MutationObserver(dessiner)
+    suivi.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => suivi.disconnect()
   }, [bloc, resultat, schemas])
 
   return <div ref={zone} className="graphique-analyse" />

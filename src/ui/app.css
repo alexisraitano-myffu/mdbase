@@ -31,6 +31,7 @@
   --tres-discret: #cfd4da;
   --gris-moyen: #c1c7cf;
   --ombre: 20, 30, 45;
+  --voile: 20, 30, 45; /* teinte des survols et fonds légers (rgb), claire en thème sombre */
   /* Accent et états */
   --accent: #1f2328;
   --accent-rgb: 31, 35, 40;
@@ -86,6 +87,88 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
+/* Thème sombre (data-theme='sombre' sur <html>, posé par src/ui/affichage.tsx) :
+   les mêmes variables, d'autres valeurs. Une couleur ajoutée au :root clair
+   reçoit ici sa version sombre. */
+:root[data-theme='sombre'] {
+  color-scheme: dark;
+  --fond-app: #141418;
+  --fond: #1c1c22;
+  --surface: #1c1c22;
+  --fond-doux: #202027;
+  --survol-leger: #23232a;
+  --survol: #2a2a32;
+  --survol-piste: rgba(255, 255, 255, 0.02);
+  --selection: #2c2c35;
+  --texte: #e6e6ec;
+  --texte-doux: #c3c5cf;
+  --discret: #9a9caa;
+  --tres-discret-texte: #6e7080;
+  --sur-accent: #17171c;
+  --bordure: #2e2e38;
+  --bordure-forte: #3d3d49;
+  --trait: #26262e;
+  --tres-discret: #474753;
+  --gris-moyen: #5a5c68;
+  --ombre: 0, 0, 0;
+  --voile: 255, 255, 255;
+  --accent: #e6e6ec;
+  --accent-rgb: 230, 230, 236;
+  --accent-fort: #c3c5cf;
+  --accent-fond: #2a2a32;
+  --rouge: #f26b6b;
+  --rouge-fort: #ff8080;
+  --rouge-texte: #ff8a80;
+  --alerte: #f0a347;
+  --alerte-fond: #3a2a14;
+  --alerte-texte: #f5b766;
+  --alerte-trait: #c9862b;
+  --sortira: #3a3320;
+  --sortira-survol: #453d26;
+  --surligne: #5a4a1a;
+  --erreur-fond: #4a1f1c;
+  --erreur-texte: #ff8a80;
+  --propre-texte: #c9adf2;
+  --propre-bordure: #3e3150;
+  --propre-fond: #2a2335;
+  --option-gris: #37373d;
+  --option-gris-texte: #d4d4d8;
+  --option-marron: #45352c;
+  --option-marron-texte: #e6ccb8;
+  --option-orange: #553620;
+  --option-orange-texte: #f5c49a;
+  --option-jaune: #4d4420;
+  --option-jaune-texte: #f0d98a;
+  --option-vert: #24402d;
+  --option-vert-texte: #a8dbb3;
+  --option-bleu: #1d3a4d;
+  --option-bleu-texte: #a9d0ec;
+  --option-violet: #382c4b;
+  --option-violet-texte: #d4bdf0;
+  --option-rose: #4a2a39;
+  --option-rose-texte: #f0b5cf;
+  --option-rouge: #552824;
+  --option-rouge-texte: #ffb4a9;
+  --hausse: #6cc28a;
+  --ombre-bloc: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.3);
+  --bandeau-fond: #2b5a99;
+  --bandeau-texte: #fff;
+  --barre-fond: #2a2a32;
+  --barre-texte: #e6e6ec;
+  --barre-bordure: #3d3d49;
+  --jalon: #f08c3a;
+  --bulle: #e6e6ec;
+  --fiche-vide: #2a2a32;
+  --fiche-pointille: #4a4a56;
+  --charge-libre: #1f3a28;
+  --charge-libre-texte: #8fd4a4;
+  --charge-pleine: #3a2a14;
+  --charge-pleine-texte: #f5b766;
+  --charge-surchargee: #4a1f1c;
+  --charge-surchargee-texte: #ff8a80;
+}
+/* Champs sans fond déclaré : en sombre, pas le gris du navigateur (spécificité nulle, toute règle de l'app l'emporte). */
+:where(:root[data-theme='sombre']) :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), textarea) { background-color: transparent; }
 body { margin: 0; }
 button {
   font: inherit;
@@ -266,7 +349,7 @@ button:hover { background: var(--survol); }
 .nom-entree { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-entree { border: none; background: none; padding: 0 0.2rem; margin: -0.2rem 0; visibility: hidden; }
 .entree-base:hover .menu-entree, .menu-entree[aria-expanded='true'] { visibility: visible; }
-.menu-entree:hover { background: rgba(var(--ombre), 0.08); }
+.menu-entree:hover { background: rgba(var(--voile), 0.08); }
 .vide { font-size: 0.8em; color: var(--tres-discret-texte); padding: 0.2rem 0.5rem; }
 .ajout-barre { text-align: left; padding: 0.3rem 0.5rem; }
 .champ-en-ligne { font: inherit; padding: 0.3rem 0.5rem; border: 1px solid var(--accent); border-radius: 4px; outline: none; }
@@ -390,6 +473,7 @@ button:hover { background: var(--survol); }
   font-weight: 700;
   border: none;
   outline: none;
+  background: none;
   padding: 0.25rem 0;
   margin-bottom: 0.75rem;
   color: var(--texte);
@@ -486,7 +570,7 @@ button:hover { background: var(--survol); }
 /* Tâches (spec §9) : onglet d'une page, tâches des lignes liées, page « Toutes les tâches » */
 /* Même allure qu'une entrée de base, sans sa classe (les e2e cherchent les bases par `.entree-base`). */
 .entree-taches { display: flex; align-items: center; gap: 6px; border: none; background: none; text-align: left; padding: 0.3rem 0.5rem; border-radius: 8px; font: inherit; color: inherit; cursor: pointer; margin-bottom: 0.5rem; }
-.entree-taches:hover { background: rgba(var(--ombre), 0.05); }
+.entree-taches:hover { background: rgba(var(--voile), 0.05); }
 .entree-taches.active { background: var(--surface); font-weight: 500; box-shadow: 0 1px 2px rgba(var(--ombre), 0.08), 0 0 0 1px rgba(var(--ombre), 0.04); }
 .compte-onglet { margin-left: 6px; font-size: 0.8em; color: var(--texte-doux); background: var(--fond-doux); border-radius: 999px; padding: 0 6px; }
 .liste-taches { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -1184,7 +1268,7 @@ button { border-radius: 8px; }
 .espace { background: var(--fond-app); padding: 8px 8px 8px 0; box-sizing: border-box; }
 .barre-laterale { background: transparent; border-right: none; padding: 0.75rem 0.6rem; }
 .entree-base { border-radius: 8px; }
-.entree-base:hover { background: rgba(var(--ombre), 0.05); }
+.entree-base:hover { background: rgba(var(--voile), 0.05); }
 .entree-base.active { background: var(--surface); box-shadow: 0 1px 2px rgba(var(--ombre), 0.08), 0 0 0 1px rgba(var(--ombre), 0.04); }
 .bouton-recherche { background: var(--surface); border: 1px solid var(--bordure); }
 .contenu {
@@ -1298,7 +1382,7 @@ button.lien { background: none; border: none; padding: 0; color: var(--accent); 
 .markdown-ia :is(p, li, blockquote) { white-space: pre-wrap; margin: 0; }
 .markdown-ia :is(h3, h4, h5, h6) { margin: 0.25rem 0 0; font-size: 0.95rem; font-weight: 650; }
 .markdown-ia :is(ul, ol) { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 2px; }
-.markdown-ia code { font-family: var(--police-code); font-size: 0.88em; background: rgba(var(--ombre), 0.06); border-radius: 4px; padding: 0 3px; }
+.markdown-ia code { font-family: var(--police-code); font-size: 0.88em; background: rgba(var(--voile), 0.06); border-radius: 4px; padding: 0 3px; }
 .markdown-ia pre { margin: 0; background: var(--fond); border: 1px solid var(--bordure); border-radius: 8px; padding: 0.5rem 0.6rem; overflow-x: auto; }
 .markdown-ia pre code { background: none; padding: 0; }
 .markdown-ia blockquote { border-left: 3px solid var(--bordure-forte); padding-left: 0.6rem; color: var(--discret); }
@@ -1307,12 +1391,12 @@ button.lien { background: none; border: none; padding: 0; color: var(--accent); 
 .tableau-md { overflow-x: auto; }
 .tableau-md table { border-collapse: collapse; font-size: 0.9em; }
 .tableau-md :is(th, td) { border: 1px solid var(--bordure); padding: 3px 8px; text-align: left; white-space: nowrap; }
-.tableau-md th { background: rgba(var(--ombre), 0.04); font-weight: 600; }
+.tableau-md th { background: rgba(var(--voile), 0.04); font-weight: 600; }
 /* Copier, relancer, modifier : discrets, sous le message qu'ils concernent */
 .actions-ia { display: flex; gap: 2px; margin-top: -2px; }
 .actions-ia.droite { justify-content: flex-end; }
 .bouton-ia { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; padding: 0; border-radius: 6px; }
-.bouton-ia:hover { background: rgba(var(--ombre), 0.06); color: var(--texte); }
+.bouton-ia:hover { background: rgba(var(--voile), 0.06); color: var(--texte); }
 /* Bases citées (@) et skill choisi (/) */
 .citations-ia { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
 .citation-ia { display: inline-flex; align-items: center; gap: 4px; font-size: 0.82em; padding: 1px 7px; border-radius: 999px; background: var(--fond-doux); color: var(--texte); border: 1px solid var(--bordure); }
@@ -1324,7 +1408,7 @@ button.lien { background: none; border: none; padding: 0; color: var(--accent); 
 .suggestion-ia.choisie { background: var(--fond-doux); }
 .detail-suggestion { margin-left: auto; font-size: 0.85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .choix.choix-modele-ia { min-width: 0; max-width: 70%; font-size: 1em; padding: 1px 8px; border-color: transparent; background: none; color: var(--discret); }
-.choix.choix-modele-ia:hover { color: var(--texte); background: rgba(var(--ombre), 0.05); }
+.choix.choix-modele-ia:hover { color: var(--texte); background: rgba(var(--voile), 0.05); }
 /* Historique des conversations */
 .historique-ia { list-style: none; margin: 0; padding: 4px; width: 320px; max-height: 50vh; overflow-y: auto; }
 .historique-ia li { display: flex; align-items: center; gap: 2px; border-radius: 6px; }
@@ -1550,7 +1634,7 @@ button.lien { background: none; border: none; padding: 0; color: var(--accent); 
   padding: 0;
   border-radius: 8px;
 }
-.bascule-mode:hover { background: rgba(var(--ombre), 0.06); color: var(--texte); }
+.bascule-mode:hover { background: rgba(var(--voile), 0.06); color: var(--texte); }
 .consultation .bascule-mode { color: var(--texte); }
 /* L'en-tête de la page ouverte laisse la place à l'icône quand il touche le bord droit. */
 .cadre-page.plein-ecran .entete-page { padding-right: 76px; }
@@ -2012,13 +2096,13 @@ kbd.touche svg.icone { margin: 0; }
 .jalon-graphique { fill: var(--accent); }
 .legende-graphique { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85em; }
 .legende-graphique li { display: inline-flex; align-items: center; gap: 6px; }
-.pastille-graphique { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(var(--ombre), 0.12); }
+.pastille-graphique { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(var(--voile), 0.12); }
 .trait-legende { width: 16px; border-top: 1.5px dashed var(--texte); }
 
 /* Wiki : arbre de la barre latérale et page ouverte (spec §22) */
 .entree-wiki { gap: 0.3em; }
 .chevron-wiki { flex-shrink: 0; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; border: none; background: none; padding: 0; border-radius: 3px; }
-button.chevron-wiki:hover { background: rgba(var(--ombre), 0.08); }
+button.chevron-wiki:hover { background: rgba(var(--voile), 0.08); }
 .chevron-wiki svg { transition: transform 150ms ease; }
 .chevron-wiki svg.deplie { transform: rotate(90deg); }
 .entree-wiki.cible-avant { box-shadow: inset 0 2px 0 var(--accent); }
