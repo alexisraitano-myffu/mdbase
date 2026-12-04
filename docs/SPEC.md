@@ -891,7 +891,8 @@ Précisions d'implémentation :
 - **Le cœur n'importe ni React, ni le DOM, ni l'API navigateur.** Il doit tourner tel quel dans Node pour les tests, et demain dans un plugin Obsidian ou derrière Tauri.
 - **L'adaptateur fichiers** expose une interface minimale : `lister`, `lire`, `ecrire`, `renommer`, `supprimer`, `dateModification`. Aucune autre partie du code ne touche au système de fichiers.
 - **Index en mémoire** : au chargement, tous les fichiers sont lus et parsés ; chaque colonne (stockée ou calculée) a une valeur concrète pour chaque ligne. Filtres, tris et groupements opèrent sur cet index.
-- **Recalcul incrémental** : une modification ne recalcule que les colonnes qui en dépendent (via le graphe).
+- **Recalcul incrémental** : une modification ne recalcule que les colonnes qui en dépendent (via le graphe). [Fait le 04/12/2026] Ligne par ligne : la ligne modifiée, puis les lignes qui lui sont reliées, colonne par colonne dans l'ordre topologique ; une cellule recalculée à l'identique n'entraîne rien de plus. Calcul complet au changement de schéma, de jour, de liste des bases, ou quand une base a un id en double. `maintenant()` est recalculée sur toutes les lignes quand l'heure a changé.
+- **Chargement** : les fichiers d'une base sont lus de front (16 à la fois) ; un frontmatter simple (`clé: valeur`, listes) est lu sans passer par `yaml`, qui reste utilisé au moindre doute et pour toute réécriture.
 - **Écriture** : debounce par fichier (~300 ms), écriture complète du fichier via l'API d'écriture du navigateur.
 
 ### Stack

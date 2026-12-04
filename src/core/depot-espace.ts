@@ -1,6 +1,6 @@
 import { COULEURS } from './couleurs'
-import { chargerBase, type ChargementBase, type LigneChargee } from './base'
-import { calculer, type BaseACalculer, type Calculs } from './calcul'
+import { changeesSurPlace, chargerBase, type ChargementBase, type LigneChargee } from './base'
+import { Calculateur, type BaseACalculer, type Calculs } from './calcul'
 import { DepotBase, type OptionsDepot } from './depot-base'
 import { barreLaterale, lireEspace, modifierEspace, ordreDashboards, type ConfigEspace, type ConfigTaches, type Groupe, type OperationEspace, type Theme } from './espace-config'
 import { listerBases } from './espace'
@@ -1853,6 +1853,11 @@ export class DepotEspace {
     }
   }
 
+  /** Recalcul incrémental des colonnes calculées (spec §12) : seules les cellules touchées par un changement. */
+  private readonly calculateur = new Calculateur()
+  /** Par base, à la dernière publication : ses lignes, son schéma, ses doublons et ses titres. */
+  private readonly resumes = new Map<string, { lignes: readonly LigneChargee[]; schema: Schema; doublons: Map<string, LigneChargee[]>; titres: Map<string, string> }>()
+
   private publier() {
     const { groupes, horsGroupe } = barreLaterale(this.config, [...this.bases.keys()])
     const aCalculer = new Map<string, BaseACalculer>()
@@ -1861,26 +1866,44 @@ export class DepotEspace {
     for (const b of this.bases.values()) {
       if (!b.depot) continue
       const lignes = b.depot.lignes()
-      const d = doublons(lignes)
-      if (d.size > 0) enDouble.set(b.id, d)
-      aCalculer.set(b.id, { schema: b.depot.schema, lignes })
-      const champ = b.depot.schema.champTitre
-      titres.set(b.id, new Map(lignes.map((l) => {
-        const t = l.cellules[champ]
-        return [l.id, t?.etat === 'ok' && typeof t.valeur === 'string' ? t.valeur : ''] as const
-      })))
+      const schema = b.depot.schema
+      // Doublons et titres d'une base dont ni les lignes ni le schéma n'ont changé : ceux de la dernière publication.
+      let resume = this.resumes.get(b.id)
+      if (!resume || resume.lignes !== lignes || resume.schema !== schema) {
+        const champ = schema.champTitre
+        const titre = (l: LigneChargee) => {
+          const t = l.cellules[champ]
+          return t?.etat === 'ok' && typeof t.valeur === 'string' ? t.valeur : ''
+        }
+        // Lignes changées sur place, sans id en double : mêmes doublons (aucun), et seuls leurs titres peuvent changer.
+        const surPlace = resume && resume.schema === schema && resume.doublons.size === 0 ? changeesSurPlace(resume.lignes, lignes) : null
+        if (resume && surPlace) {
+          const renommees = surPlace.filter((c) => titre(c.apres) !== resume!.titres.get(c.apres.id))
+          let titres = resume.titres
+          if (renommees.length > 0) {
+            titres = new Map(titres)
+            for (const { apres } of renommees) titres.set(apres.id, titre(apres))
+          }
+          resume = { lignes, schema, doublons: resume.doublons, titres }
+        } else resume = { lignes, schema, doublons: doublons(lignes), titres: new Map(lignes.map((l) => [l.id, titre(l)] as const)) }
+        this.resumes.set(b.id, resume)
+      }
+      if (resume.doublons.size > 0) enDouble.set(b.id, resume.doublons)
+      aCalculer.set(b.id, { schema, lignes })
+      titres.set(b.id, resume.titres)
     }
+    for (const id of [...this.resumes.keys()]) if (!aCalculer.has(id)) this.resumes.delete(id)
     const aujourdhui = this.options.aujourdhui()
     const lignesWiki = this.wiki?.lignes() ?? []
     this.recherche.synchroniser([...aCalculer.values(), { schema: SCHEMA_WIKI, lignes: lignesWiki }])
-    const calculs = calculer(aCalculer, { aujourdhui, maintenant: this.options.maintenant?.() ?? `${aujourdhui}T00:00` })
+    const calculs = this.calculateur.calculer(aCalculer, { aujourdhui, maintenant: this.options.maintenant?.() ?? `${aujourdhui}T00:00` })
     const dashboards = ordreDashboards(this.config, [...this.dashboards.keys()]).map((id) => this.dashboards.get(id)!)
     const wiki: EtatWiki =
       lignesWiki === this.lignesWikiPubliees && this.nonReconnusWiki === this.instantane.wiki.nonReconnus && this.modelesWiki === this.instantane.wiki.modeles
         ? this.instantane.wiki
         : { pages: lignesWiki.map(pageDe), doublons: doublons(lignesWiki), nonReconnus: this.nonReconnusWiki, modeles: this.modelesWiki }
     this.lignesWikiPubliees = lignesWiki
-    this.liens.synchroniser(this.corpsIndexes(lignesWiki))
+    this.liens.synchroniserBases(this.corpsIndexes(lignesWiki))
     this.instantane = { dashboards, groupes, horsGroupe, bases: new Map(this.bases), calculs, titres, doublons: enDouble, copiesConflit: this.copies, theme: { ...this.config.theme, ...(this.logoSvg && { logoSvg: this.logoSvg }) }, ...(this.config.taches && { taches: this.config.taches }), wiki }
     for (const fn of this.abonnes) fn()
   }
@@ -1888,9 +1911,9 @@ export class DepotEspace {
   /** Index des liens (spec §22) : en mémoire, tenu à jour à chaque publication, corps par corps. */
   private readonly liens = new IndexLiens()
 
-  private *corpsIndexes(lignesWiki: readonly LigneChargee[]): Iterable<SourceLien & { corps: string }> {
-    for (const b of this.bases.values()) for (const l of b.depot?.lignes() ?? []) yield { base: b.id, id: l.id, corps: l.corps }
-    for (const l of lignesWiki) yield { base: DOSSIER_WIKI, id: l.id, corps: l.corps }
+  private *corpsIndexes(lignesWiki: readonly LigneChargee[]): Iterable<{ base: string; lignes: readonly LigneChargee[] }> {
+    for (const b of this.bases.values()) if (b.depot) yield { base: b.id, lignes: b.depot.lignes() }
+    yield { base: DOSSIER_WIKI, lignes: lignesWiki }
   }
 
   /** Lignes et pages du wiki qui citent `cible` (une ligne, ou une page si `base` vaut `_wiki`). */

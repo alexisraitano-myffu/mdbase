@@ -104,14 +104,20 @@ fn avec<T>(espace: &Espace, f: impl FnOnce(&Path) -> Result<T, String>) -> Resul
     f(&espace.racine()?)
 }
 
-#[tauri::command]
-fn lister(espace: State<Espace>, dossier: String) -> Result<Vec<Entree>, String> {
-    avec(&espace, |r| fichiers::lister(r, &dossier))
+/// Lecture hors du fil principal : les lectures que la page lance de front (ouverture, relecture) se font en parallèle.
+async fn en_tache<T: Send + 'static>(espace: &Espace, f: impl FnOnce(&Path) -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    let racine = espace.racine()?;
+    tauri::async_runtime::spawn_blocking(move || f(&racine)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn lire(espace: State<Espace>, chemin: String) -> Result<String, String> {
-    avec(&espace, |r| fichiers::lire(r, &chemin))
+async fn lister(espace: State<'_, Espace>, dossier: String) -> Result<Vec<Entree>, String> {
+    en_tache(&espace, move |r| fichiers::lister(r, &dossier)).await
+}
+
+#[tauri::command]
+async fn lire(espace: State<'_, Espace>, chemin: String) -> Result<String, String> {
+    en_tache(&espace, move |r| fichiers::lire(r, &chemin)).await
 }
 
 #[tauri::command]
@@ -139,8 +145,8 @@ fn supprimer(espace: State<Espace>, chemin: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn date_modification(espace: State<Espace>, chemin: String) -> Result<f64, String> {
-    avec(&espace, |r| fichiers::date_modification(r, &chemin))
+async fn date_modification(espace: State<'_, Espace>, chemin: String) -> Result<f64, String> {
+    en_tache(&espace, move |r| fichiers::date_modification(r, &chemin)).await
 }
 
 /// E-mail de la connexion Jira gardée pour ce site, `None` sans connexion (le token ne sort pas d'ici).

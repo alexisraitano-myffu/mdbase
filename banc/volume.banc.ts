@@ -19,6 +19,7 @@ import { AdaptateurNode } from '../src/outils/commun/fichiers-node'
 // BANC_DOSSIER : où écrire les espaces (par défaut, le dossier temporaire) ;
 // BANC_GARDER=1 les garde, pour les ouvrir dans l'app ou les synchroniser ;
 // BANC_PROFIL=<fichier.cpuprofile> enregistre le profil CPU de 5 modifications d'une case.
+// BANC_PROFIL_OUVERTURE=<fichier.cpuprofile> celui d'une ouverture suivie d'une relecture (un fichier par taille).
 
 const DEMO = fileURLToPath(new URL('../exemples/espace-demo/', import.meta.url))
 const TAILLES = (process.env.BANC_TAILLES ?? '5000,20000,50000').split(',').map(Number)
@@ -88,6 +89,17 @@ it('volume : ouverture, relecture et écriture selon le nombre de lignes', async
     const taches = espace.etat().bases.get('taches')!.depot!
     expect(taches.lignes().length).toBeGreaterThan(n * 0.9)
     const [tOuvrir2] = await chrono(() => DepotEspace.ouvrir(new AdaptateurNode(racine), options))
+    if (process.env.BANC_PROFIL_OUVERTURE) {
+      const { Session } = await import('node:inspector/promises')
+      const session = new Session()
+      session.connect()
+      await session.post('Profiler.enable')
+      await session.post('Profiler.start')
+      await DepotEspace.ouvrir(new AdaptateurNode(racine), options)
+      await espace.rafraichir()
+      const { profile } = await session.post('Profiler.stop')
+      writeFileSync(process.env.BANC_PROFIL_OUVERTURE.replace('.cpuprofile', `-${n}.cpuprofile`), JSON.stringify(profile))
+    }
 
     const [tRelireRien] = await chrono(() => espace.rafraichir())
     // Un collègue modifie 20 tâches (synchro) : la relecture doit les retrouver.

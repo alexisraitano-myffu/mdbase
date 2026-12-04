@@ -1,4 +1,5 @@
 import type { EtatEspace } from './depot-espace'
+import { changeesSurPlace } from './base'
 import { lireLiens, resoudreLien } from './liens-internes'
 
 // Index des liens de l'espace (spec §22, « Index ») : qui cite qui, entre les
@@ -49,6 +50,61 @@ export class IndexLiens {
       this.retirer(k, e)
       this.parSource.delete(k)
     }
+  }
+
+  /** Par base, les lignes et les clés de la dernière synchronisation par `synchroniserBases`. */
+  private parBase = new Map<string, { lignes: readonly { id: string; corps: string }[]; cles: Set<string> }>()
+
+  /**
+   * Comme `synchroniser`, base par base : une base dont les lignes sont les
+   * mêmes (même tableau) qu'au dernier appel n'est pas parcourue.
+   */
+  synchroniserBases(bases: Iterable<{ base: string; lignes: readonly { id: string; corps: string }[] }>): void {
+    const vues = new Set<string>()
+    for (const { base, lignes } of bases) {
+      vues.add(base)
+      const avant = this.parBase.get(base)
+      if (avant?.lignes === lignes) continue
+      // Mêmes lignes aux mêmes places : seules les lignes changées sont relues.
+      const surPlace = avant ? changeesSurPlace(avant.lignes, lignes) : null
+      if (surPlace && avant) {
+        for (const { apres: l } of surPlace) this.poser(cle({ base, id: l.id }), { base, id: l.id }, l.corps)
+        this.parBase.set(base, { lignes, cles: avant.cles })
+        continue
+      }
+      const cles = new Set<string>()
+      for (const l of lignes) {
+        const k = cle({ base, id: l.id })
+        cles.add(k)
+        this.poser(k, { base, id: l.id }, l.corps)
+      }
+      for (const k of avant?.cles ?? []) if (!cles.has(k)) this.oublier(k)
+      this.parBase.set(base, { lignes, cles })
+    }
+    for (const [base, { cles }] of this.parBase) if (!vues.has(base)) {
+      for (const k of cles) this.oublier(k)
+      this.parBase.delete(base)
+    }
+  }
+
+  private poser(k: string, source: SourceLien, corps: string) {
+    const avant = this.parSource.get(k)
+    if (avant?.corps === corps) return
+    if (avant) this.retirer(k, avant)
+    const cibles = corps.includes('[[') ? lireLiens(corps).map((l) => l.cible) : []
+    this.parSource.set(k, { source, corps, cibles })
+    for (const id of new Set(cibles.map(idCible))) {
+      let s = this.parId.get(id)
+      if (!s) this.parId.set(id, (s = new Set()))
+      s.add(k)
+    }
+  }
+
+  private oublier(k: string) {
+    const e = this.parSource.get(k)
+    if (!e) return
+    this.retirer(k, e)
+    this.parSource.delete(k)
   }
 
   private retirer(k: string, e: Entree) {

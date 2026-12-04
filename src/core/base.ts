@@ -1,4 +1,4 @@
-import { FichierIntrouvable, joindre, type AdaptateurFichiers } from './fichiers'
+import { enParallele, FichierIntrouvable, joindre, type AdaptateurFichiers } from './fichiers'
 import { estConfiguration } from './espace'
 import { lireLigne, reecrireLigne, type Ligne, type Modifications } from './ligne'
 import { lireSchema, type Schema } from './schema'
@@ -31,11 +31,13 @@ export async function chargerBase(adaptateur: AdaptateurFichiers, idBase: string
 
   const lignes: LigneChargee[] = []
   const nonReconnus: FichierNonReconnu[] = []
-  for (const entree of await adaptateur.lister(idBase)) {
-    if (entree.type !== 'fichier' || estConfiguration(entree.nom) || !entree.nom.endsWith('.md')) continue
-    const chemin = joindre(idBase, entree.nom)
-    const date = await adaptateur.dateModification(chemin)
-    const lecture = lireLigne(chemin, await adaptateur.lire(chemin), schema)
+  const chemins = (await adaptateur.lister(idBase))
+    .filter((e) => e.type === 'fichier' && !estConfiguration(e.nom) && e.nom.endsWith('.md'))
+    .map((e) => joindre(idBase, e.nom))
+  // Fichiers lus de front, rangés dans l'ordre de la liste.
+  const lus = await enParallele(chemins, async (chemin) => ({ chemin, date: await adaptateur.dateModification(chemin), texte: await adaptateur.lire(chemin) }))
+  for (const { chemin, date, texte } of lus) {
+    const lecture = lireLigne(chemin, texte, schema)
     if (lecture.ok) lignes.push({ ...lecture.ligne, date })
     else nonReconnus.push({ chemin, raison: lecture.raison })
   }
@@ -65,4 +67,24 @@ export async function enregistrerLigne(
   const relue = lireLigne(ligne.chemin, texte, schema)
   if (!relue.ok) throw new Error(`Relecture impossible après écriture : ${relue.raison}`)
   return { ...relue.ligne, date: await adaptateur.dateModification(ligne.chemin) }
+}
+
+/**
+ * Lignes changées sur place entre deux états d'une même base : même nombre de
+ * lignes, et chaque ligne changée garde son id et sa place. `null` si des
+ * lignes ont été ajoutées, retirées ou déplacées. Une ligne non modifiée est
+ * reconnue à son identité (`DepotBase` garde l'objet tant qu'elle ne change pas).
+ */
+export function changeesSurPlace<L extends { id: string }>(avant: readonly L[], apres: readonly L[]): { avant: L; apres: L }[] | null {
+  if (avant === apres) return []
+  if (avant.length !== apres.length) return null
+  const r: { avant: L; apres: L }[] = []
+  for (let i = 0; i < apres.length; i++) {
+    const a = avant[i]!
+    const b = apres[i]!
+    if (a === b) continue
+    if (a.id !== b.id) return null
+    r.push({ avant: a, apres: b })
+  }
+  return r
 }

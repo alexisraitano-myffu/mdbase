@@ -31,8 +31,8 @@ src/
                            renommer, supprimer, dateModification) + helpers de chemins
     adaptateur-memoire.ts  implémentation en mémoire, double des tests
     schema.ts / valeurs.ts lecture tolérante de `_schema.yaml`, décodage/encodage par type
-    ligne.ts               lecture d'une ligne, réécriture par l'API Document de `yaml`
-    base.ts                chargement d'une base, écriture sûre (date de modification)
+    ligne.ts               lecture d'une ligne (frontmatter simple lu sans `yaml`, sinon `yaml`), réécriture par l'API Document de `yaml`
+    base.ts                chargement d'une base (fichiers lus de front), écriture sûre (date de modification), lignes changées sur place
     depot-base.ts          état vivant d'une base ouverte : affichage immédiat,
                            écritures regroupées (300 ms) et sérialisées par fichier
     depot-espace.ts        espace ouvert : bases, barre latérale, opérations de schéma
@@ -42,7 +42,7 @@ src/
     vue.ts                 lecture/réécriture des `_vues/*.yaml`
     filtres.ts             évaluation des filtres, tris, héritage à la création, application d'une vue
     graphe.ts              graphe de dépendances des colonnes calculées, ordre topologique, boucles
-    calcul.ts              valeurs des colonnes calculées (relations non propriétaires, rollups)
+    calcul.ts              valeurs des colonnes calculées (relations non propriétaires, rollups) ; `Calculateur` : recalcul incrémental
     mise-en-page.ts        lecture/réécriture des `_pages/*.yaml`, règles d'affichage d'une page
     groupes.ts             colonnes d'une vue, groupement, nouvelle valeur d'une carte déplacée
     formules/              syntaxe.ts (jetons, arbre), fonctions.ts (liste fermée typée),
@@ -107,7 +107,7 @@ src-tauri/       app de bureau Tauri 2 (Rust) : fichiers.rs (accès au dossier, 
 - **Seuls les adaptateurs touchent au système de fichiers.** Le cœur reçoit un `AdaptateurFichiers` en paramètre, il ne le fabrique jamais.
 - Le cœur n'a ni minuteur, ni `crypto`, ni horloge : `Planifier`, `Aleatoire` et la date du jour (`Contexte.aujourdhui`) lui sont injectés.
 - Corps des pages : CodeMirror 6 en aperçu en direct (`src/ui/EditeurCorps.tsx`, extensions dans `src/ui/editeur/`), chargé à la demande. Il ne normalise jamais le texte. Langage assemblé dans `editeur/langage.ts` et non par `markdown()`, qui embarque HTML/CSS/JS (le double du poids). Icônes des widgets : paquet `lucide` (sans React) via `iconeDom`. « @ » et les pastilles de référence : `editeur/references.ts`, qui relit l'espace par `SourceLiens` (fournie par `Corps` depuis `ContexteEspace` et `ContexteOuvrir`). Le style du menu « / » passe par un thème CodeMirror (injecté après `app.css`, il l'emporterait). En e2e : `.cm-content`, `.cm-line`.
-- Colonnes calculées : jamais stockées, recalculées dans `DepotEspace` à chaque modification de lignes, sur tout l'espace (écart assumé au « recalcul incrémental » du §12 : simple et assez rapide pour quelques milliers de lignes ; à revoir si ça rame). L'UI lit des lignes « enrichies » (cellules stockées + calculées).
+- Colonnes calculées : jamais stockées, recalculées dans `DepotEspace` à chaque modification de lignes par `Calculateur` (spec §12) : seules les cellules qui dépendent d'une ligne changée, de proche en proche ; calcul complet au changement de schéma, de jour ou de liste des bases, ou avec un id en double. Une ligne inchangée est reconnue à son identité : `DepotBase` garde l'objet d'une ligne tant qu'elle ne change pas, à ne jamais casser (la recherche, l'index des liens, les doublons et les titres s'en servent aussi). `src/calcul-incremental.test.ts` compare au calcul complet après des centaines de modifications au hasard. L'UI lit des lignes « enrichies » (cellules stockées + calculées).
 - Filtres, tris et affichage s'appuient sur la **nature** d'une colonne (`natureDe` : texte, nombre, date, case, choix, liste), pas sur son type : un rollup se comporte comme son résultat.
 - Écart assumé à la spec §8 : une ligne **modifiée** dans la vue reste visible (« sortira de la vue ») comme une ligne créée, sinon elle disparaîtrait en pleine édition.
 - TanStack Table est en **v9** (`useTable`, fonctionnalités déclarées via `tableFeatures`) : les exemples v8 (`useReactTable`, `getCoreRowModel`) ne marchent pas. Guides à jour dans `node_modules/@tanstack/*/skills/`.
