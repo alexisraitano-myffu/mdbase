@@ -8,6 +8,7 @@ import { Flottant } from './flottant'
 import { BookOpen, ChevronRight, Ellipsis, Inbox, ListChecks, Plus, RefreshCw, RotateCw, Search, Sparkles, Store, Table2, Upload } from 'lucide-react'
 import { FenetreImport } from './Echange'
 import { Icone } from './icones'
+import { ChoixApparence, PastilleBase, type Apparence } from './apparence-base'
 import { FenetreBaseJira } from './Jira'
 import { BasculeBarre, useConsultation } from './mode'
 import type { ModulesActifs } from './modules'
@@ -104,6 +105,10 @@ export function BarreLaterale({ espace, etat, nomEspace, selection, choisir, cho
     const c = etat.bases.get(id)?.chargement
     return c?.ok ? c.base.schema.nom : id
   }
+  const apparenceBase = (id: string): Apparence => {
+    const c = etat.bases.get(id)?.chargement
+    return c?.ok ? { nom: c.base.schema.nom, icone: c.base.schema.icone, couleur: c.base.schema.couleur } : { nom: id }
+  }
 
   /** Zone de dépôt : un groupe (null = hors groupe), à une position donnée. */
   const deposable = (cleCible: string, groupe: string | null, index?: number) => ({
@@ -147,6 +152,8 @@ export function BarreLaterale({ espace, etat, nomEspace, selection, choisir, cho
       <EntreeBase
         key={id}
         nom={nomBase(id)}
+        apparence={apparenceBase(id)}
+        changerApparence={(a) => void lancer(espace.apparenceBase(id, a))}
         active={id === choisie}
         cible={cible === `base:${id}`}
         choisir={() => choisir(id)}
@@ -333,6 +340,8 @@ export function BarreLaterale({ espace, etat, nomEspace, selection, choisir, cho
 
 function EntreeBase(p: {
   nom: string
+  apparence: Apparence
+  changerApparence: (a: { icone?: string | null; couleur?: string | null }) => void
   active: boolean
   cible: boolean
   choisir: () => void
@@ -346,12 +355,13 @@ function EntreeBase(p: {
   onDrop: (e: DragEvent) => void
 }) {
   const [edition, setEdition] = useState(false)
-  const [menu, setMenu] = useState<'options' | PorteeSuppressionBase | null>(null)
+  const [menu, setMenu] = useState<'options' | 'apparence' | PorteeSuppressionBase | null>(null)
   const ancre = useRef<HTMLDivElement>(null)
   const lecture = useConsultation()
   if (lecture) {
     return (
       <div className={`entree-base ${p.active ? 'active' : ''}`} onClick={p.choisir}>
+        <PastilleBase {...p.apparence} />
         <span className="nom-entree">{p.nom}</span>
       </div>
     )
@@ -385,6 +395,7 @@ function EntreeBase(p: {
       }}
       title="Double-clic pour renommer, clic droit pour plus"
     >
+      <PastilleBase {...p.apparence} />
       <span className="nom-entree">{p.nom}</span>
       <BoutonMenuEntree ouvert={menu !== null} ouvrir={() => setMenu('options')} libelle={`Options de la base ${p.nom}`} />
       {menu && (
@@ -394,6 +405,9 @@ function EntreeBase(p: {
               <button className="option" onClick={() => (setMenu(null), setEdition(true))}>
                 Renommer
               </button>
+              <button className="option" onClick={() => setMenu('apparence')}>
+                Icône et couleur…
+              </button>
               <button className="option" onClick={() => (setMenu(null), p.dupliquer())}>
                 Dupliquer
               </button>
@@ -401,6 +415,8 @@ function EntreeBase(p: {
                 Supprimer la base…
               </button>
             </>
+          ) : menu === 'apparence' ? (
+            <ChoixApparence {...p.apparence} changer={p.changerApparence} />
           ) : (
             <ConfirmerSuppressionBase nom={p.nom} portee={menu} annuler={() => setMenu(null)} supprimer={() => (setMenu(null), p.supprimer())} />
           )}

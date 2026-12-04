@@ -145,6 +145,29 @@ test('supprimer une base : portée montrée, relations converties en texte, doss
   expect(await espace.lire('_dashboards/pilotage.yaml')).not.toContain('base: clients')
 })
 
+test('icône et couleur d’une base : choisies dans son menu, écrites dans son schéma, montrées dans la barre latérale et en tête', async ({ espace, page }) => {
+  await espace.base('Projets')
+  const entree = page.locator('.entree-base', { hasText: 'Projets' })
+  await entree.click({ button: 'right' })
+  await page.getByRole('button', { name: 'Icône et couleur…' }).click()
+  const choix = page.getByRole('dialog', { name: 'Icône et couleur de Projets' })
+  await choix.getByRole('button', { name: 'rose' }).click()
+  await choix.getByRole('button', { name: 'rocket' }).click()
+  await expect(choix.getByRole('button', { name: 'rocket' })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => espace.lire('projets/_schema.yaml')).toContain('nom: Projets\nicone: rocket\ncouleur: rose\n')
+  await expect(entree.locator('.pastille-base svg')).toHaveCount(1)
+  await expect(entree.locator('.pastille-base')).toHaveCSS('background-color', 'rgb(245, 224, 233)')
+  await expect(page.locator('h1 .pastille-base svg')).toHaveCount(1)
+
+  // L'initiale et le gris : les clés quittent le fichier, le nom reste le texte de l'entrée.
+  await choix.getByRole('button', { name: 'Initiale' }).click()
+  await choix.getByRole('button', { name: 'gris' }).click()
+  await expect.poll(() => espace.lire('projets/_schema.yaml')).not.toMatch(/icone|couleur: rose/)
+  await page.keyboard.press('Escape')
+  await expect(entree.locator('.pastille-base')).toHaveAttribute('data-initiale', 'P')
+  await expect(page.locator('h1')).toHaveText('Projets')
+})
+
 test('dupliquer une base : copie placée après l’original, lignes et relations reprises', async ({ espace, page }) => {
   await espace.base('Clients')
   await page.locator('.entree-base', { hasText: 'Clients' }).click({ button: 'right' })

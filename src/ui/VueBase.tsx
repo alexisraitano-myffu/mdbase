@@ -15,6 +15,7 @@ import { Page } from './Page'
 import { useErreurDepot } from './useDepot'
 import { usePageOuverte } from './usePageOuverte'
 import { TriangleAlert } from 'lucide-react'
+import { PastilleBase } from './apparence-base'
 import { Icone } from './icones'
 
 type Props = {
@@ -56,7 +57,10 @@ export function VueBase({ espace, etat, depot, chargement, pageDemandee, ouvrirD
   return (
     <div className={`zone-vue ${page ? 'avec-page' : ''} ${pleinEcran ? 'page-plein-ecran' : ''}`}>
       <div className="zone-tableau">
-        <h1>{depot.schema.nom}</h1>
+        <h1 className="titre-base">
+          <PastilleBase nom={depot.schema.nom} icone={depot.schema.icone} couleur={depot.schema.couleur} grande />
+          {depot.schema.nom}
+        </h1>
         {erreur && <p className="erreur">Écriture impossible : {erreur}</p>}
         {signalements.length > 0 && (
           <details className="avertissements">

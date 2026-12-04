@@ -32,6 +32,14 @@ describe('lireSchema', () => {
     expect(schema?.colonnes[0]).not.toHaveProperty('heure')
   })
 
+  it('lit l’icône et la couleur de la base, ignore une valeur qui n’est pas un texte', () => {
+    const avec = lireSchema('id: p\nnom: P\nicone: users\ncouleur: vert\ncolonnes:\n  - { cle: titre, nom: Titre, type: text }\n', 'p').schema!
+    expect(avec).toMatchObject({ icone: 'users', couleur: 'vert' })
+    const sans = lireSchema('id: p\nnom: P\nicone: 3\ncouleur: ""\ncolonnes:\n  - { cle: titre, nom: Titre, type: text }\n', 'p').schema!
+    expect(sans.icone).toBeUndefined()
+    expect(sans.couleur).toBeUndefined()
+  })
+
   it('réserve la clé id', () => {
     const { schema, avertissements } = lireSchema(
       'champ_titre: t\ncolonnes:\n  - { cle: t, type: text }\n  - { cle: id, nom: Id, type: text }\n',

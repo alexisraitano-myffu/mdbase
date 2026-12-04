@@ -346,6 +346,21 @@ button:hover { background: var(--survol); }
 .entree-base { padding: 0.3rem 0.5rem; border-radius: 4px; cursor: pointer; user-select: none; }
 .entree-base:hover { background: var(--selection); }
 .entree-base.cible { box-shadow: inset 0 2px 0 var(--accent); }
+/* Pastille d'une base (src/ui/apparence-base.tsx) : son icône, ou son initiale, sur sa couleur. */
+.pastille-base { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; font-size: 11px; font-weight: 650; line-height: 1; }
+.pastille-base[data-initiale]::before { content: attr(data-initiale); }
+.pastille-base > svg.icone.icone:first-child, .icone-apparence > svg.icone.icone:first-child { opacity: 1; width: auto; margin: 0; vertical-align: 0; }
+.pastille-base.grande { width: 32px; height: 32px; border-radius: 9px; font-size: 16px; }
+.titre-base { display: flex; align-items: center; gap: 12px; }
+.choix-apparence { padding: 8px; width: 248px; display: flex; flex-direction: column; gap: 6px; }
+.titre-apparence { font-size: 0.8em; font-weight: 500; color: var(--discret); }
+.couleurs-apparence { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-bottom: 4px; }
+.nuance-apparence { height: 22px; padding: 0; border: 1px solid rgba(var(--ombre), 0.08); border-radius: 6px; }
+.nuance-apparence.choisie { outline: 2px solid var(--texte); outline-offset: 1px; }
+.icones-apparence { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.icone-apparence { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0; border: none; border-radius: 6px; background: none; color: var(--texte-doux); font-weight: 650; font-size: 0.9em; }
+.icone-apparence:hover { background: var(--survol); color: var(--texte); }
+.icone-apparence.choisie { background: var(--accent-fond); color: var(--texte); box-shadow: inset 0 0 0 1px var(--bordure-forte); }
 .nom-entree { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-entree { border: none; background: none; padding: 0 0.2rem; margin: -0.2rem 0; visibility: hidden; }
 .entree-base:hover .menu-entree, .menu-entree[aria-expanded='true'] { visibility: visible; }

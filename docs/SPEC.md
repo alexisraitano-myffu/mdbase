@@ -126,6 +126,8 @@ taches:                       # optionnel : base des tâches (§ Base des tâche
 version: 1
 id: projets
 nom: Projets
+icone: folder-kanban   # optionnel : icône de la base (nom Lucide)
+couleur: bleu          # optionnel : une des couleurs nommées de l'espace
 champ_titre: titre
 colonnes:
   - cle: titre
@@ -167,6 +169,7 @@ colonnes:
 ```
 
 Règles :
+- `icone`, `couleur` (optionnels) [DÉCIDÉ, demandé par Alex le 04/12/2026] : la pastille de la base, devant son nom dans la barre latérale et en tête de ses vues. `icone` est le nom d'une icône Lucide parmi celles que l'app propose (un nom inconnu donne l'initiale) ; `couleur` une des couleurs nommées (`gris` par défaut, qui retire la clé). Réglés par « Icône et couleur… » dans le menu de la base : seul `_schema.yaml` est réécrit.
 - `vues` (optionnel) : ordre des onglets de vues de la base ; les vues non citées suivent, par nom de fichier. Réordonner les onglets ne modifie que ce fichier.
 - **La `cle` d'une colonne est fixée à la création et ne change jamais.** Renommer une colonne modifie seulement `nom`. Aucune réécriture de fichiers de lignes.
 - La clé est un slug `snake_case` dérivé du nom à la création, dédoublonné si nécessaire.

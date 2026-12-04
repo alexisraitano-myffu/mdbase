@@ -18,6 +18,8 @@ export type OperationSchema =
   /** Retire une option (les lignes qui l'ont sont réécrites à part). */
   | { type: 'retirer_option'; cle: string; label: string }
   | { type: 'renommer_base'; nom: string }
+  /** Icône et couleur de la base : une valeur la pose, `null` la retire, absente ne change rien. */
+  | { type: 'apparence_base'; icone?: string | null; couleur?: string | null }
   /** Réglages d'une source externe (§16) ; `null` la retire. */
   | { type: 'source'; source: Source | null }
   /** Ordre des onglets de vues ; une liste vide retire la clé. */
@@ -66,6 +68,25 @@ export function modifierSchema(texte: string, op: OperationSchema): string {
     case 'renommer_base':
       doc.set('nom', op.nom)
       break
+    case 'apparence_base': {
+      // Rangées après `nom` (puis `id`), là où on les cherche en ouvrant le fichier.
+      const racine = doc.contents as YAMLMap
+      for (const cle of ['icone', 'couleur'] as const) {
+        const v = op[cle]
+        if (v === undefined) continue
+        if (v === null) {
+          doc.delete(cle)
+          continue
+        }
+        if (doc.has(cle)) {
+          doc.set(cle, v)
+          continue
+        }
+        const apres = ['couleur', 'icone', 'nom', 'id'].map((k) => racine.items.findIndex((p) => isScalar(p.key) && p.key.value === k)).find((i) => i >= 0)
+        racine.items.splice(apres === undefined ? racine.items.length : apres + 1, 0, doc.createPair(cle, v))
+      }
+      break
+    }
     case 'source': {
       if (op.source === null) {
         doc.delete('source')

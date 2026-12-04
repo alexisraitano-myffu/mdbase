@@ -574,6 +574,11 @@ export class DepotEspace {
     return this.enFile(() => this.modifierSchema(id, { type: 'renommer_base', nom }))
   }
 
+  /** Icône et couleur d'une base (`_schema.yaml`) : `null` retire, absent ne change rien. Aucune ligne touchée. */
+  apparenceBase(id: string, apparence: { icone?: string | null; couleur?: string | null }): Promise<void> {
+    return this.enFile(() => this.modifierSchema(id, { type: 'apparence_base', ...apparence }))
+  }
+
   placerBase(id: string, groupe: string | null, index?: number): Promise<void> {
     return this.enFile(() => this.modifierEspace({ type: 'placer_base', base: id, groupe, ...(index !== undefined && { index }) }))
   }

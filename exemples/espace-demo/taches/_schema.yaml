@@ -1,6 +1,8 @@
 version: 1
 id: taches
 nom: Tâches
+icone: square-check
+couleur: vert
 champ_titre: titre
 colonnes:
   - { cle: titre, nom: Titre, type: text }

@@ -1,6 +1,8 @@
 version: 1
 id: clients
 nom: Clients
+icone: building-2
+couleur: orange
 champ_titre: nom
 colonnes:
   - { cle: nom, nom: Nom, type: text }

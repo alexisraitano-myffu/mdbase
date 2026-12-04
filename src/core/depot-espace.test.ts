@@ -83,6 +83,16 @@ describe('DepotEspace : barre latérale', () => {
     expect(schemaDe(espace, 'projets').nom).toBe('Mes projets')
   })
 
+  it('pose l’icône et la couleur d’une base : seul son schéma est réécrit', async () => {
+    const { a, espace } = await ouvrir()
+    await espace.apparenceBase('projets', { icone: 'folder-kanban', couleur: 'bleu' })
+    expect(a.ecritures).toEqual(['projets/_schema.yaml'])
+    expect(schemaDe(espace, 'projets')).toMatchObject({ icone: 'folder-kanban', couleur: 'bleu' })
+    await espace.apparenceBase('projets', { icone: null })
+    expect(schemaDe(espace, 'projets').icone).toBeUndefined()
+    expect(schemaDe(espace, 'projets').couleur).toBe('bleu')
+  })
+
   it('gère les groupes', async () => {
     const { espace } = await ouvrir()
     await espace.ajouterGroupe('Perso')
