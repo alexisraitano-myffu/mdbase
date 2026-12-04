@@ -181,7 +181,7 @@ test.describe('filtres et tris', () => {
     await ligne.locator('input').press('Enter')
     await page.keyboard.press('Escape')
     await expect(titres(page)).toHaveText(['Site vitrine'])
-    await expect(page.getByRole('button', { name: 'Filtrer (1)' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '1 filtre' })).toBeVisible()
   })
 
   test('plusieurs statuts en une ligne de filtre : « parmi » par défaut, « pas parmi » pour exclure', async ({ espace, page }) => {
@@ -206,7 +206,7 @@ test.describe('filtres et tris', () => {
     await espace.retourSurOnglet()
     await espace.base('Projets')
     await expect(titres(page)).toHaveText(['Site vitrine', 'Application mobile'])
-    await page.getByRole('button', { name: 'Filtrer (2)' }).click()
+    await page.getByRole('button', { name: '2 filtres' }).click()
     const groupes = page.locator('.flottant .groupes-ou')
     await expect(groupes).toContainText('Et au moins un de ces groupes')
     await expect(groupes.locator('.ligne-filtre')).toHaveText(['SoitTitre contient site', 'OuTitre contient mobile'])
@@ -251,7 +251,7 @@ test.describe('filtres et tris', () => {
   test('tri décroissant sur l’échéance', async ({ espace, page }) => {
     await espace.base('Projets')
     await expect(titres(page)).toHaveText(['Audit sécurité', 'Boutique en ligne', 'Site vitrine', 'Application mobile'])
-    await page.getByRole('button', { name: 'Trier (1)' }).click()
+    await page.getByRole('button', { name: 'Tri : Échéance' }).click()
     await choisir(page.locator('.flottant .ligne-filtre').getByRole('button', { name: 'Sens du tri' }), 'décroissant')
     await page.keyboard.press('Escape')
     await expect(titres(page)).toHaveText(['Application mobile', 'Site vitrine', 'Boutique en ligne', 'Audit sécurité'])

@@ -582,19 +582,20 @@ export function Timeline({ espace, base, depot, vue, modifierVue, lignesVue, val
   }
 
   /** Champs affichés d'une rangée, en valeurs compactes ; rien quand aucun n'a de valeur à montrer. */
-  const afficher = (r: Rangee, cols: Colonne[]) =>
+  const afficher = (r: Rangee, cols: Colonne[], sansLibelle?: boolean) =>
     cols.length === 0
       ? null
       : cols.map((c) => (
-          <ChampCarte key={c.cle} base={r.axe.base} ligne={r.ligne} colonne={c} enLigne />
+          <ChampCarte key={c.cle} base={r.axe.base} ligne={r.ligne} colonne={c} enLigne sansLibelle={sansLibelle} />
         ))
   /** Champs de la vue ou du niveau : le début se lit avant la barre, la fin après, les autres après le titre. */
   const champsDe = (r: Rangee) => {
     const { champs, debut, fin } = r.axe
     return {
-      avant: afficher(r, champs.filter((c) => c.cle === debut?.cle)),
+      // Le début et la fin se lisent à leur place, de part et d'autre de la barre : sans nom.
+      avant: afficher(r, champs.filter((c) => c.cle === debut?.cle), true),
       champs: afficher(r, champs.filter((c) => c.cle !== debut?.cle && c.cle !== fin?.cle)),
-      apres: afficher(r, champs.filter((c) => c.cle === fin?.cle)),
+      apres: afficher(r, champs.filter((c) => c.cle === fin?.cle), true),
     }
   }
 

@@ -44,11 +44,11 @@ const avecLibelle = (c: Colonne) => c.type !== 'checkbox' && natureDe(c) !== 'ch
 const estVide = (c: Cellule | undefined) => !c || (c.etat === 'ok' && (c.valeur === '' || c.valeur === null || (Array.isArray(c.valeur) && c.valeur.length === 0)))
 
 /** Un champ d'une carte, d'un événement du calendrier ou d'une barre de timeline : son nom quand la valeur ne dit pas ce qu'elle est, puis la valeur. */
-export function ChampCarte({ base, ligne, colonne, enLigne }: { base: string; ligne: LigneChargee; colonne: Colonne; enLigne?: boolean }) {
+export function ChampCarte({ base, ligne, colonne, enLigne, sansLibelle }: { base: string; ligne: LigneChargee; colonne: Colonne; enLigne?: boolean; sansLibelle?: boolean }) {
   const Balise = enLigne ? 'span' : 'div'
   return (
     <Balise className="champ-carte">
-      {avecLibelle(colonne) && !estVide(ligne.cellules[colonne.cle]) && <span className="libelle-champ">{colonne.nom}</span>}
+      {!sansLibelle && avecLibelle(colonne) && !estVide(ligne.cellules[colonne.cle]) && <span className="libelle-champ">{colonne.nom}</span>}
       <ValeurCompacte base={base} ligne={ligne} colonne={colonne} />
     </Balise>
   )
