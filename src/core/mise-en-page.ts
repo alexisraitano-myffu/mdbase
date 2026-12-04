@@ -216,6 +216,16 @@ export function proprietesVisibles(schema: Schema, mep: MiseEnPage, ligne: Ligne
   return { visibles, masquees }
 }
 
+/**
+ * Propriétés d'une fiche en deux groupes : ce qu'on saisit, puis ce que l'app
+ * calcule (rollups, formules, dates de création et de modification), chacun
+ * dans l'ordre de la mise en page.
+ */
+export function saisiesPuisCalculees(colonnes: readonly Colonne[]): { saisies: Colonne[]; calculees: Colonne[] } {
+  const calculee = (c: Colonne) => c.type === 'rollup' || c.type === 'formula' || c.type === 'created' || c.type === 'modified'
+  return { saisies: colonnes.filter((c) => !calculee(c)), calculees: colonnes.filter(calculee) }
+}
+
 /** Le corps a-t-il son propre onglet ? Sinon il s'affiche sous les propriétés. */
 export function corpsEnOnglet(mep: MiseEnPage): boolean {
   return mep.onglets.some((o) => o.type === 'corps')

@@ -30,6 +30,17 @@ test('socle : les bases du dossier sont listées dans la barre latérale', async
 })
 
 test.describe('pages', () => {
+  test('fiche : les propriétés saisies d’abord, les calculées ensuite sous « Calculé » ; la mise en page se nomme', async ({ espace, page }) => {
+    await espace.ouvrirPage('Projets', 'Site vitrine')
+    const noms = await page.locator('.proprietes > .propriete .nom-propriete').allTextContents()
+    const filet = await page.locator('.proprietes > *').evaluateAll((els) => els.findIndex((e) => e.classList.contains('filet-calculees')))
+    expect(filet).toBeGreaterThan(0)
+    expect(noms.slice(0, filet)).toEqual(expect.arrayContaining(['Statut', 'Client', 'Budget']))
+    expect(noms.slice(filet)).toEqual(expect.arrayContaining(['Heures', 'Avancement', 'Jours restants']))
+    expect(noms.slice(filet)).not.toContain('Budget')
+    await expect(page.locator('.entete-page button', { hasText: 'Par défaut' })).toHaveAttribute('title', /Mise en page/)
+  })
+
   test('propriété modifiée depuis la page, contenu Markdown écrit dans le corps du fichier', async ({ espace, page }) => {
     await espace.ouvrirPage('Projets', 'Site vitrine')
     const budget = page.locator('.propriete', { hasText: 'Budget' }).first().locator('.valeur-propriete')

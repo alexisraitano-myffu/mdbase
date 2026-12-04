@@ -511,8 +511,9 @@ mise_en_page: suivi
 - Choix de la mise en page à l'ouverture :
   1. celle définie par la vue d'où l'on ouvre la ligne ;
   2. sinon, celle par défaut de la base ;
-  3. sélecteur en haut de la page pour basculer manuellement.
+  3. sélecteur en haut de la page pour basculer manuellement (icône de mise en page devant son nom).
 - Une mise en page ne modifie jamais les fichiers de lignes.
+- **Saisi, puis calculé** [DÉCIDÉ, demandé par Alex le 04/12/2026] : les propriétés qu'on saisit d'abord, puis, sous un filet « Calculé », celles que l'app calcule (rollups, formules, dates de création et de modification). L'ordre de la mise en page vaut à l'intérieur de chaque groupe ; les propriétés masquées suivent, comme avant.
 
 ### Contenu d'une mise en page
 - Pour chaque champ : `visible`, `masque_si_vide`, `masque`, et l'ordre d'affichage.
