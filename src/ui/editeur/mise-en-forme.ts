@@ -183,7 +183,7 @@ const themeMenu = EditorView.theme({
   '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'inherit', maxHeight: '19rem', minWidth: '15rem' },
   '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 8px', borderRadius: '6px', color: 'var(--texte)', lineHeight: '1.5' },
   '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]': { background: 'var(--survol)', color: 'var(--texte)' },
-  '.cm-completionDetail': { marginLeft: 'auto', paddingLeft: '1.5em', fontStyle: 'normal', fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: '0.85em', color: 'var(--tres-discret-texte)' },
+  '.cm-completionDetail': { marginLeft: 'auto', paddingLeft: '1.5em', fontStyle: 'normal', fontFamily: 'var(--police-code)', fontSize: '0.85em', color: 'var(--tres-discret-texte)' },
   '.cm-completionMatchedText': { textDecoration: 'none', fontWeight: '600' },
   // Menu « @ » : le détail est le nom de la base, pas un raccourci.
   '.option-reference .cm-completionDetail': { fontFamily: 'inherit', fontSize: '0.9em' },
