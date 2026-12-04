@@ -682,7 +682,8 @@ button:hover { background: var(--survol); }
 .titre-carte { font-weight: 500; overflow-wrap: anywhere; }
 .champ-carte { display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.85em; color: var(--texte-doux); min-height: 0; }
 .champ-carte:empty { display: none; }
-.champ-carte .cellule { height: auto; padding: 0; }
+.champ-carte .libelle-champ { color: var(--discret); margin-right: 2px; }
+.champ-carte .cellule { height: auto; padding: 0; width: auto; min-width: 0; }
 .apercu-corps { font-size: 0.8em; color: var(--discret); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .carte-deplacee .carte { box-shadow: 0 6px 20px rgba(var(--ombre), 0.2); transform: rotate(2deg); cursor: grabbing; }
 .carte-fantome { opacity: 0.3; }

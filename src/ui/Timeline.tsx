@@ -27,7 +27,8 @@ import {
 } from '../core/temps'
 import type { ModificationVue, Niveau, Vue } from '../core/vue'
 import { useLancer } from './actions'
-import { champRemonte, ValeurCompacte } from './cellules'
+import { ChampCarte } from './Carte'
+import { champRemonte } from './cellules'
 import { dateCourte, Echelles, plageEnTexte, titreLigne } from './Calendrier'
 import { titreDe, useEspace } from './contexte-espace'
 import { glisser, usePose } from './glisser'
@@ -585,9 +586,7 @@ export function Timeline({ espace, base, depot, vue, modifierVue, lignesVue, val
     cols.length === 0
       ? null
       : cols.map((c) => (
-          <span key={c.cle} className="champ-carte">
-            <ValeurCompacte base={r.axe.base} ligne={r.ligne} colonne={c} />
-          </span>
+          <ChampCarte key={c.cle} base={r.axe.base} ligne={r.ligne} colonne={c} enLigne />
         ))
   /** Champs de la vue ou du niveau : le début se lit avant la barre, la fin après, les autres après le titre. */
   const champsDe = (r: Rangee) => {

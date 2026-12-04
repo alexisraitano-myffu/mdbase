@@ -1,5 +1,6 @@
 import type { LigneChargee } from '../core/base'
-import type { Colonne, Schema } from '../core/schema'
+import { natureDe, type Colonne, type Schema } from '../core/schema'
+import type { Cellule } from '../core/valeurs'
 import { ValeurCompacte } from './cellules'
 
 type Props = {
@@ -26,12 +27,30 @@ export function Carte({ base, schema, ligne, champs, apercuCorps, sortira, ouvri
     >
       <div className={`titre-carte ${titre === 'Sans titre' ? 'discret' : ''}`}>{titre}</div>
       {champs.map((c) => (
-        <div key={c.cle} className="champ-carte">
-          <ValeurCompacte base={base} ligne={ligne} colonne={c} />
-        </div>
+        <ChampCarte key={c.cle} base={base} ligne={ligne} colonne={c} />
       ))}
       {apercu && <div className="apercu-corps">{apercu}</div>}
     </div>
+  )
+}
+
+/**
+ * Un nombre, une date ou un texte ne disent pas ce qu'ils sont (« 24 », « 15/10/2026 ») :
+ * le nom du champ les précède. Les pastilles (options, liens) se lisent seules, et une
+ * case cochée porte déjà son nom.
+ */
+const avecLibelle = (c: Colonne) => c.type !== 'checkbox' && natureDe(c) !== 'choix' && natureDe(c) !== 'liste'
+
+const estVide = (c: Cellule | undefined) => !c || (c.etat === 'ok' && (c.valeur === '' || c.valeur === null || (Array.isArray(c.valeur) && c.valeur.length === 0)))
+
+/** Un champ d'une carte, d'un événement du calendrier ou d'une barre de timeline : son nom quand la valeur ne dit pas ce qu'elle est, puis la valeur. */
+export function ChampCarte({ base, ligne, colonne, enLigne }: { base: string; ligne: LigneChargee; colonne: Colonne; enLigne?: boolean }) {
+  const Balise = enLigne ? 'span' : 'div'
+  return (
+    <Balise className="champ-carte">
+      {avecLibelle(colonne) && !estVide(ligne.cellules[colonne.cle]) && <span className="libelle-champ">{colonne.nom}</span>}
+      <ValeurCompacte base={base} ligne={ligne} colonne={colonne} />
+    </Balise>
   )
 }
 

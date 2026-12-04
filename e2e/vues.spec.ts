@@ -284,6 +284,23 @@ test.describe('pages', () => {
 })
 
 test.describe('kanban', () => {
+  test('une carte nomme ses nombres et ses dates, pas ses pastilles ; un champ vide ne laisse pas de nom seul', async ({ espace, page }) => {
+    await espace.base('Projets')
+    await page.locator('.onglet', { hasText: 'Par statut' }).click()
+    const carte = page.locator('.carte', { hasText: 'Site vitrine' })
+    await expect(carte.locator('.champ-carte', { hasText: 'Échéance' })).toHaveText(/Échéance\s*15\/10\/2026/)
+    await expect(carte.locator('.champ-carte', { hasText: 'Avancement' })).toHaveText(/Avancement\s*33,33 %/)
+    await expect(carte.locator('.champ-carte', { hasText: 'Acme' }).locator('.libelle-champ')).toHaveCount(0)
+
+    await espace.base('Clients')
+    const acme = page.locator('.carte', { hasText: 'Acme' })
+    await expect(acme.locator('.libelle-champ')).toHaveText(['Nb projets', 'Heures', 'Avancement moyen'])
+    // Une échéance effacée : ni valeur, ni nom.
+    await espace.ecrire('projets/site-vitrine--psite001.md', (await espace.lire('projets/site-vitrine--psite001.md')).replace(/echeance: .*\n/, ''))
+    await espace.base('Projets')
+    await expect(carte.locator('.libelle-champ', { hasText: 'Échéance' })).toHaveCount(0)
+  })
+
   test('glisser une carte dans une autre colonne change sa valeur', async ({ espace, page }) => {
     await espace.base('Projets')
     await page.locator('.onglet', { hasText: 'Par statut' }).click()

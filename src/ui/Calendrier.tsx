@@ -24,7 +24,7 @@ import {
 } from '../core/temps'
 import type { ModificationVue, Vue } from '../core/vue'
 import { useLancer } from './actions'
-import { ValeurCompacte } from './cellules'
+import { ChampCarte } from './Carte'
 import { glisser, usePose } from './glisser'
 import { useAujourdhui } from './useAujourdhui'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
@@ -207,9 +207,7 @@ function ContenuEvt({ base, ligne, titre, champs }: { base: string; ligne: Ligne
     <>
       <span className="titre-evt">{titre}</span>
       {champs.map((c) => (
-        <div key={c.cle} className="champ-carte">
-          <ValeurCompacte base={base} ligne={ligne} colonne={c} />
-        </div>
+        <ChampCarte key={c.cle} base={base} ligne={ligne} colonne={c} />
       ))}
     </>
   )
