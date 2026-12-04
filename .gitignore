@@ -19,3 +19,6 @@ src-tauri/gen/schemas/
 
 # Captures écrites par les tests e2e
 test-results/
+
+# Atelier de design : captures et page de travail (ATELIER=1 npx playwright test atelier)
+docs/atelier/

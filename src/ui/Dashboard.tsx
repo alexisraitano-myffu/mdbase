@@ -325,12 +325,13 @@ function BlocVue({ espace, idDashboard, place, bloc, part, glisse, idsPropres, r
         )}
         <span className="espaceur" />
         {!lecture && (
-          <>
+          // Au survol ou au focus seulement : un dashboard se lit d'abord ; un filtre ou un tri posé reste visible.
+          <span className="outils-bloc">
             <OutilsVue schema={depot.schema} vue={vue} modifier={modifierVue} />
-            <button ref={ancre} className="discret" onClick={() => setMenu(true)} aria-label="Options du bloc">
+            <button ref={ancre} className="discret" onClick={() => setMenu(true)} aria-label="Options du bloc" aria-expanded={menu}>
               <Icone de={Ellipsis} />
             </button>
-          </>
+          </span>
         )}
         {menu && !lecture && (
           <Flottant ancre={ancre.current} fermer={() => setMenu(false)}>
@@ -385,6 +386,7 @@ function BlocVue({ espace, idDashboard, place, bloc, part, glisse, idsPropres, r
             modifierVue={modifierVue}
             appliquee={appliquee}
             ouvrir={ouvrir}
+            compact
           />
         </DonneesDe>
       </div>
@@ -444,7 +446,7 @@ function AjoutBloc({ idsPropres, requetes, ajouter, compact }: { idsPropres: str
 
   return (
     <>
-      <button ref={ancre} className={`discret ajout-bloc ${compact ? 'compact' : ''}`} onClick={() => setOuvert(true)} title="Ajouter un bloc">
+      <button ref={ancre} className={`discret ajout-bloc ${compact ? 'compact' : ''}`} onClick={() => setOuvert(true)} title="Ajouter un bloc" aria-expanded={ouvert}>
         {compact ? <Icone de={Plus} /> : <><Icone de={Plus} /> Ajouter un bloc</>}
       </button>
       {ouvert && (

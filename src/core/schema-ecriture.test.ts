@@ -87,6 +87,18 @@ describe('modifierSchema', () => {
     expect(() => modifierSchema(TEXTE, { type: 'couleur_option', cle: 'statut', label: 'Absente', couleur: 'vert' })).toThrow(ErreurSchema)
   })
 
+  it('pose l’icône et la couleur de la base après son nom, les change, les retire, sans toucher au reste', () => {
+    const pose = modifierSchema(TEXTE, { type: 'apparence_base', icone: 'folder-kanban', couleur: 'bleu' })
+    expect(pose).toBe(TEXTE.replace('nom: Projets # nom affiché\n', 'nom: Projets # nom affiché\nicone: folder-kanban\ncouleur: bleu\n'))
+    expect(lireSchema(pose, 'projets').schema).toMatchObject({ icone: 'folder-kanban', couleur: 'bleu' })
+    // Une seule des deux : l'autre ne bouge pas.
+    const change = modifierSchema(pose, { type: 'apparence_base', couleur: 'vert' })
+    expect(change).toBe(pose.replace('couleur: bleu', 'couleur: vert'))
+    expect(modifierSchema(change, { type: 'apparence_base', icone: null, couleur: null })).toBe(TEXTE)
+    // Couleur seule, sans icône : après le nom aussi.
+    expect(modifierSchema(TEXTE, { type: 'apparence_base', couleur: 'rose' })).toContain('nom: Projets # nom affiché\ncouleur: rose\nchamp_titre')
+  })
+
   it('refuse une colonne introuvable ou un fichier illisible', () => {
     expect(() => modifierSchema(TEXTE, { type: 'renommer_colonne', cle: 'absente', nom: 'x' })).toThrow(ErreurSchema)
     expect(() => modifierSchema('colonnes: [', { type: 'renommer_base', nom: 'x' })).toThrow(ErreurSchema)

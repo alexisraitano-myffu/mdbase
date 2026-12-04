@@ -126,6 +126,8 @@ taches:                       # optionnel : base des tâches (§ Base des tâche
 version: 1
 id: projets
 nom: Projets
+icone: folder-kanban   # optionnel : icône de la base (nom Lucide)
+couleur: bleu          # optionnel : une des couleurs nommées de l'espace
 champ_titre: titre
 colonnes:
   - cle: titre
@@ -167,6 +169,7 @@ colonnes:
 ```
 
 Règles :
+- `icone`, `couleur` (optionnels) [DÉCIDÉ, demandé par Alex le 04/12/2026] : la pastille de la base, devant son nom dans la barre latérale et en tête de ses vues. `icone` est le nom d'une icône Lucide parmi celles que l'app propose (un nom inconnu donne l'initiale) ; `couleur` une des couleurs nommées (`gris` par défaut, qui retire la clé). Réglés par « Icône et couleur… » dans le menu de la base : seul `_schema.yaml` est réécrit.
 - `vues` (optionnel) : ordre des onglets de vues de la base ; les vues non citées suivent, par nom de fichier. Réordonner les onglets ne modifie que ce fichier.
 - **La `cle` d'une colonne est fixée à la création et ne change jamais.** Renommer une colonne modifie seulement `nom`. Aucune réécriture de fichiers de lignes.
 - La clé est un slug `snake_case` dérivé du nom à la création, dédoublonné si nécessaire.
@@ -370,8 +373,13 @@ Une formule est une colonne calculée comme les autres, intégrée au même grap
 - **Mode consultation [DÉCIDÉ]** : une icône en haut à droite de la zone principale (comme Obsidian, elle montre le mode où elle mène), ou Ctrl+E (⌘E), passe tout l'espace en lecture seule. Restent : la navigation (barre latérale, recherche), les onglets de vues pour en changer, les filtres rapides déjà posés (réglables, pas retirables) et l'ouverture des pages, en lecture. Disparaît tout le reste : outils de vue, création de lignes, vues, colonnes, bases et blocs, menus, renommages, glisser-déposer, sélection, édition des cellules, du titre et du corps, assistant IA, annuler/rétablir. Le mode vaut pour tout l'espace et est gardé par le navigateur (jamais écrit dans l'espace).
 - **Plein écran** : une icône à côté de celle du mode consultation affiche la vue ou le dashboard seul, sans barre latérale ni titre, sur tout l'écran quand le navigateur l'accepte. Échap (qui quitte le plein écran du navigateur) ou la même icône en sortent. Réglage de la visite, jamais mémorisé.
 - **Barre latérale réduite** : un bouton dans la tête de la barre latérale la masque ; un bouton en haut à gauche de la zone principale, ou Ctrl+B / ⌘B (hors saisie), la redéploie. Préférence de la machine (localStorage), jamais dans le dossier.
+- **Thème [DÉCIDÉ, demandé par Alex le 04/12/2026]** : clair, sombre, ou comme le système (par défaut : l'app suit le système, y compris quand il change en cours de visite). Réglé dans les options d'affichage (icône Aa), préférence de la machine (localStorage), jamais dans le dossier. Les deux thèmes ont les mêmes variables CSS, avec des valeurs différentes ; les couleurs d'options ont une version sombre chacune. L'identité visuelle (accent, polices) viendra plus tard et ne changera que ces valeurs.
+- **Ouverture d'un espace** : pendant la lecture du dossier, l'esquisse de l'espace (barre latérale, titre, rangées en gris) et « Lecture de « nom »… », jamais un écran blanc ni figé. Elle n'apparaît qu'au-delà d'un quart de seconde, pour ne pas clignoter sur un petit dossier. Une erreur de lecture ramène à l'accueil, avec son message.
+- **Vue vide** : un tableau, un kanban ou une collection sans ligne dit pourquoi et quoi faire. Base vide : « Nouvelle ligne », l'import CSV (menu Exporter) ou un fichier .md déposé dans son dossier ; base synchronisée : les lignes arrivent à la prochaine synchro ; mode consultation : le constat seul. Lignes toutes écartées par les filtres : combien en a la base, et « Effacer les filtres rapides » s'il y en a. Dans un bloc de dashboard, en quelques mots. Le calendrier, la timeline et le plan de charge gardent leur grille, sans message.
 
 ### Par type
+- **Champs affichés sur une carte, un événement ou une barre** (`champs_carte`) [DÉCIDÉ, demandé par Alex le 04/12/2026] : un nombre, une date ou un texte est précédé du nom de sa colonne, en petit gris (« Échéance 15/10/2026 », « Heures 4 ») ; une pastille (option, lien vers une ligne) se lit seule, une case cochée porte déjà son nom. Un champ vide ne montre rien, pas même son nom. Dans la timeline, le début et la fin, lus de part et d'autre de la barre, restent sans nom : leur place les nomme.
+- **Barre de vue, état lisible [DÉCIDÉ, demandé par Alex le 04/12/2026]** : un outil qui agit sur la vue le dit dans son libellé et se pose sur une pastille : « 2 filtres », « Tri : Échéance » (« +1 » s'il y a d'autres tris, flèche du sens) ; sans réglage, « Filtrer » et « Trier ». L'onglet de la vue ouverte est sur fond gris, moins fort que le titre. Un lien vers une ligne (relation) se lit comme un lien, souligné en pointillé, et non comme une option en pastille.
 - **Tableau** : groupement optionnel (repliable), largeur des colonnes, retour à la ligne, calculs en pied de colonne (et par groupe).
 - **Sous-groupement** (tableau et timeline) [DÉCIDÉ, demandé par Alex le 01/10/2026] : une vue groupée peut grouper encore chaque groupe par une seconde colonne (« Puis par » dans « Options », par exemple par projet puis par version). Chaque sous-groupe se replie, a son « + » (la ligne créée prend les deux valeurs) et, dans le tableau, son pied de calculs ; le pied du groupe totalise ses sous-groupes. Dans la timeline, l'en-tête d'un sous-groupe porte aussi la barre qui couvre ses lignes. Fichier : `sous_groupe`, la clé des couloirs du kanban.
 - **Tableau, plusieurs lignes à la fois [DÉCIDÉ]** :
@@ -389,7 +397,7 @@ Une formule est une colonne calculée comme les autres, intégrée au même grap
 - **Kanban** : champ de groupe (`select`, `checkbox`, `relation`), sous-groupe optionnel (couloirs horizontaux), champs affichés sur la carte, glisser-déposer entre colonnes qui modifie la valeur. **Ordre des colonnes** [DÉCIDÉ, demandé par Alex le 02/10/2026] : celui des options (non coché puis coché, sinon alphabétique, le groupe vide en dernier) ; glisser l'en-tête d'une colonne sur un autre l'y place, et l'ordre complet est écrit dans la vue (`ordre_groupes`, les valeurs des groupes : libellé d'option, id de ligne liée, `∅` pour le groupe vide). La section « Ordre des colonnes » des Options du kanban fait la même chose dans une liste (toutes les valeurs possibles, même sans carte), avec « Revenir à l'ordre des options » ; changer la colonne du kanban retire l'ordre réglé. Une valeur absente de la liste suit, dans l'ordre habituel ; une valeur de la liste qui n'existe plus est ignorée. Marche aussi sur une base en lecture seule (Jira), dont les vues se règlent. Sur une relation, le déplacement **remplace** le lien (pas d'ajout). Grouper sur une relation multi-valeurs n'est pas une bonne pratique : ce cas trouvera sa vraie place avec les relations 1-n [PLUS TARD].
 - **Collection** : cartes affichant les champs choisis et, en option, les premières lignes du corps.
 - **Calendrier** : champ date utilisé, champ de fin optionnel pour les plages, vue mois / semaine, champs affichés sous le titre, glisser-déposer pour changer la date (la ligne suit le pointeur et s'accroche au jour le plus proche au relâcher).
-- **Timeline** : champ de début, champ de fin, **champs jalons** (zéro ou plusieurs colonnes date affichées comme des points sur la ligne), zoom semaine / mois / trimestre, champs affichés sur la barre, groupement optionnel (repliable ; l'en-tête d'un groupe porte une barre calculée qui couvre ses lignes, non déplaçable), date exacte affichée pendant un glisser, redimensionnement et déplacement des barres à la souris (au pixel, accroché au jour au relâcher).
+- **Timeline** : champ de début, champ de fin, **champs jalons** (zéro ou plusieurs colonnes date affichées comme des points sur la ligne), zoom semaine / mois / trimestre, champs affichés sur la barre, groupement optionnel (repliable ; l'en-tête d'un groupe porte une barre calculée qui couvre ses lignes, non déplaçable), date exacte affichée pendant un glisser, redimensionnement et déplacement des barres à la souris (au pixel, accroché au jour au relâcher). Une barre commencée hors de l'écran garde son titre entier, contre la colonne des titres, et passe sous celle-ci en fondu plutôt que tranchée net [DÉCIDÉ, demandé par Alex le 04/12/2026].
 - **Timeline en arbre** [DÉCIDÉ, validé par Alex le 25/09/2026] : sous chaque ligne, les lignes liées par les relations cochées dans « Options » (« Déplier par »), niveau par niveau (un projet, ses versions, leurs jalons). Plusieurs relations peuvent être cochées au même niveau.
 - **Couleur des barres** (calendrier et timeline) [DÉCIDÉ] : réglage « Couleur » dans « Options » : neutre, une couleur fixe (les couleurs nommées des options), ou « selon » une colonne select ou multiselect, la barre prenant la couleur de l'option de la ligne (la première pour un multiselect, gris pour une option sans couleur, neutre pour une cellule vide). Chaque niveau déplié a le sien. Fichier : `couleur: bleu` ou `couleur_par: statut` (la colonne l'emporte si les deux sont là). Quand la couleur suit une colonne, le réglage montre ses options, et leur couleur se change sur place [DÉCIDÉ, demandé par Alex le 27/09/2026] : c'est la couleur de l'option dans `_schema.yaml`, qui vaut partout dans l'espace (pastilles, kanban, légende).
   - Chaque niveau a ses propres champs de début, de fin et de jalons (ceux de la base liée), et ses propres filtres. Les filtres de la vue ne portent que sur les lignes de premier niveau.
@@ -505,8 +513,9 @@ mise_en_page: suivi
 - Choix de la mise en page à l'ouverture :
   1. celle définie par la vue d'où l'on ouvre la ligne ;
   2. sinon, celle par défaut de la base ;
-  3. sélecteur en haut de la page pour basculer manuellement.
+  3. sélecteur en haut de la page pour basculer manuellement (icône de mise en page devant son nom).
 - Une mise en page ne modifie jamais les fichiers de lignes.
+- **Saisi, puis calculé** [DÉCIDÉ, demandé par Alex le 04/12/2026] : les propriétés qu'on saisit d'abord, puis, sous un filet « Calculé », celles que l'app calcule (rollups, formules, dates de création et de modification). L'ordre de la mise en page vaut à l'intérieur de chaque groupe ; les propriétés masquées suivent, comme avant.
 
 ### Contenu d'une mise en page
 - Pour chaque champ : `visible`, `masque_si_vide`, `masque`, et l'ordre d'affichage.
@@ -616,6 +625,7 @@ contenus:                                  # optionnel : contenus liés sous le 
   - une rangée se glisse par sa poignée (à sa gauche) entre deux autres ;
   - **largeur** : tirer la séparation entre deux blocs règle leur part de la rangée ; un double-clic revient aux parts égales. Fichier : `largeur` sur le bloc, en pourcentage de la rangée (entre 10 et 90) ; un bloc sans `largeur` prend une part égale de ce qui reste. Un bloc qui change de rangée perd sa largeur ;
   - une vue de la base se **copie en vue propre** (menu du bloc), pour la modifier sans toucher à la base ; une vue propre s'**enregistre comme vue de la base** (elle rejoint les onglets de la base, le bloc la montre désormais).
+- **Un dashboard se lit d'abord** [DÉCIDÉ, demandé par Alex le 04/12/2026] : en tête d'un bloc, le nom de la base (discret) puis celui de la vue, en casse normale. Les outils du bloc (Filtrer, Trier, Options, ⋯) et l'étiquette « vue propre » / « vue de la base » n'apparaissent qu'au survol ou au focus du bloc ; un filtre ou un tri posé reste visible. Le « + » d'une rangée n'apparaît qu'au survol de la rangée. Sur un écran tactile, tout reste visible.
 - **Hauteur d'une rangée** [DÉCIDÉ, demandé par Alex le 01/10/2026] : tirer le bord bas d'une rangée règle la hauteur de ses blocs (une timeline longue, un tableau de beaucoup de lignes) ; un double-clic revient à la hauteur par défaut (380 px). Bornée entre 160 et 2400 px. Fichier : `hauteur` sur la rangée, en pixels.
 - Un bloc = une vue d'une base : soit une **référence** à une vue existante de la base, soit une **vue propre au dashboard**, écrite directement dans le fichier du dashboard, au même format qu'un fichier `_vues/*.yaml`. Une vue propre n'apparaît pas dans la liste des vues de la base.
 
@@ -859,6 +869,7 @@ rangees:
 - Raccourci `Ctrl+K`.
 - Recherche plein texte sur titres, champs texte et corps de toutes les bases.
 - Résultats groupés par base, ouverture de la page en un clic.
+- L'extrait d'un résultat se lit comme le texte [DÉCIDÉ, demandé par Alex le 04/12/2026] : sans marques Markdown (titres, listes, cases, citations, emphase) ; un lien garde son texte, un lien vers une ligne son titre.
 - Index en mémoire (MiniSearch ou équivalent), mis à jour à chaque écriture.
 
 Précisions d'implémentation :
@@ -891,7 +902,8 @@ Précisions d'implémentation :
 - **Le cœur n'importe ni React, ni le DOM, ni l'API navigateur.** Il doit tourner tel quel dans Node pour les tests, et demain dans un plugin Obsidian ou derrière Tauri.
 - **L'adaptateur fichiers** expose une interface minimale : `lister`, `lire`, `ecrire`, `renommer`, `supprimer`, `dateModification`. Aucune autre partie du code ne touche au système de fichiers.
 - **Index en mémoire** : au chargement, tous les fichiers sont lus et parsés ; chaque colonne (stockée ou calculée) a une valeur concrète pour chaque ligne. Filtres, tris et groupements opèrent sur cet index.
-- **Recalcul incrémental** : une modification ne recalcule que les colonnes qui en dépendent (via le graphe).
+- **Recalcul incrémental** : une modification ne recalcule que les colonnes qui en dépendent (via le graphe). [Fait le 04/12/2026] Ligne par ligne : la ligne modifiée, puis les lignes qui lui sont reliées, colonne par colonne dans l'ordre topologique ; une cellule recalculée à l'identique n'entraîne rien de plus. Calcul complet au changement de schéma, de jour, de liste des bases, ou quand une base a un id en double. `maintenant()` est recalculée sur toutes les lignes quand l'heure a changé.
+- **Chargement** : les fichiers d'une base sont lus de front (16 à la fois) ; un frontmatter simple (`clé: valeur`, listes) est lu sans passer par `yaml`, qui reste utilisé au moindre doute et pour toute réécriture.
 - **Écriture** : debounce par fichier (~300 ms), écriture complète du fichier via l'API d'écriture du navigateur.
 
 ### Stack
@@ -1114,6 +1126,7 @@ But : piloter l'espace depuis un client MCP (Claude Desktop), puis une app de bu
 ### Serveur MCP dans l'app de bureau [DÉCIDÉ, demandé par Alex le 09/10/2026]
 - Sur le bureau, **c'est l'app qui sert le MCP**, sans Node ni paquet à extraire. Module « Claude (MCP) » (§19), propre à cette machine, désactivé par défaut.
 - Le client lance `mdbase.exe --mcp` : ce mode n'ouvre pas de fenêtre, il relaie l'entrée et la sortie standard vers l'app ouverte. **App fermée, il l'ouvre** et attend qu'elle soit prête (45 s au plus) ; sinon, chaque appel répond une erreur qui dit quoi faire (ouvrir l'app, un espace, activer le module).
+- **Une seule app** [DÉCIDÉ, 04/12/2026] : plusieurs clients lancés ensemble (un terminal qui restaure ses sessions d'agents) n'ouvrent qu'une fenêtre. L'app est à instance unique : un deuxième lancement s'arrête et donne la main à la fenêtre ouverte (sans la mettre au premier plan s'il vient d'un relais). Côté relais, le fichier `mcp-lancement` (à côté de `mcp.json`, créé de façon exclusive) dit qu'un lancement est en cours : un seul relais ouvre l'app, les autres attendent qu'elle réponde. Un `mcp.json` dont le port ne répond plus (plantage) ne fait pas attendre ; un lancement sans réponse au bout de 20 s (fenêtre fermée pendant l'attente) est repris par le relais suivant.
 - Liaison : l'app écoute sur `127.0.0.1` (port au hasard) et n'accepte que les requêtes qui portent un jeton tiré à chaque lancement. Port et jeton sont dans `mcp.json`, dans le dossier des réglages de l'utilisateur (lisible par lui seul hors Windows). Tant que le module n'est pas activé dans un espace ouvert, l'app répond « pas prête » sans rien exécuter.
 - Les appels s'exécutent dans la page, sur l'espace ouvert, par le même code que le serveur Node (`core/ia/mcp.ts`) : mêmes outils, mêmes contrôles, écritures aussitôt sur le disque et visibles dans l'app.
 - **Connexion depuis Modules** : « Connecter à Claude Desktop » ajoute `mdbase` aux `mcpServers` de sa configuration (installation classique et Microsoft Store), en gardant le reste du fichier et une copie de l'ancien (`claude_desktop_config.avant-mdbase.json`) ; Claude Desktop est à redémarrer. Claude Code : la commande `claude mcp add` à copier, chemin de l'app compris.

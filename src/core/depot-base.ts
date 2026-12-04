@@ -1,6 +1,6 @@
 import { enregistrerLigne, type FichierNonReconnu, type LigneChargee } from './base'
 import { estConfiguration } from './espace'
-import { FichierIntrouvable, joindre, parent, type AdaptateurFichiers } from './fichiers'
+import { enParallele, FichierIntrouvable, joindre, parent, type AdaptateurFichiers } from './fichiers'
 import { genererId, nomFichierLigne, type Aleatoire } from './identifiants'
 import { changerIdentifiant, creerLigne, ErreurEcriture, lireLigne, type Modifications } from './ligne'
 import { colonne, estSaisie, nomSource, type Schema } from './schema'
@@ -336,22 +336,28 @@ export class DepotBase {
     const lues = new Map<string, LigneChargee>()
     const nonReconnus: FichierNonReconnu[] = []
     const vus = new Set<string>()
-    for (const entree of await this.adaptateur.lister(this.schema.id)) {
-      if (entree.type !== 'fichier' || estConfiguration(entree.nom) || !entree.nom.endsWith('.md')) continue
-      const chemin = joindre(this.schema.id, entree.nom)
-      vus.add(chemin)
+    const chemins = (await this.adaptateur.lister(this.schema.id))
+      .filter((e) => e.type === 'fichier' && !estConfiguration(e.nom) && e.nom.endsWith('.md'))
+      .map((e) => joindre(this.schema.id, e.nom))
+    for (const chemin of chemins) vus.add(chemin)
+    // Dates relevées de front ; seuls les fichiers dont la date a changé sont relus.
+    const relus = await enParallele(chemins, async (chemin) => {
       let date: number
       try {
         date = await this.adaptateur.dateModification(chemin)
       } catch (e) {
-        if (e instanceof FichierIntrouvable) continue // supprimé pendant la lecture
+        if (e instanceof FichierIntrouvable) return null // supprimé pendant la lecture
         throw e
       }
       const connue = connues.get(chemin)
-      if (connue && connue.persistee.date === date) continue
-      const lecture = lireLigne(chemin, await this.adaptateur.lire(chemin), this.schema)
-      if (lecture.ok) lues.set(chemin, { ...lecture.ligne, date })
-      else nonReconnus.push({ chemin, raison: lecture.raison })
+      if (connue && connue.persistee.date === date) return null
+      return { chemin, date, texte: await this.adaptateur.lire(chemin) }
+    })
+    for (const r of relus) {
+      if (!r) continue
+      const lecture = lireLigne(r.chemin, r.texte, this.schema)
+      if (lecture.ok) lues.set(r.chemin, { ...lecture.ligne, date: r.date })
+      else nonReconnus.push({ chemin: r.chemin, raison: lecture.raison })
     }
     if (this.generation !== depart) return null
 

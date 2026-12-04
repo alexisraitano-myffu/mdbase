@@ -44,3 +44,23 @@ export function parent(chemin: string): string {
 export function nomDe(chemin: string): string {
   return segments(chemin).at(-1) ?? ''
 }
+
+/** Lectures menées de front : assez pour masquer l'attente du disque (ou de la synchro), sans saturer l'adaptateur. */
+export const LECTURES_EN_PARALLELE = 16
+
+/**
+ * Applique `f` à chaque élément, `n` à la fois au plus, et rend les résultats
+ * dans l'ordre des éléments (pas dans l'ordre d'arrivée). Une erreur arrête tout.
+ */
+export async function enParallele<T, R>(elements: readonly T[], f: (e: T) => Promise<R>, n = LECTURES_EN_PARALLELE): Promise<R[]> {
+  const resultats = new Array<R>(elements.length)
+  let suivant = 0
+  const travailleur = async () => {
+    while (suivant < elements.length) {
+      const i = suivant++
+      resultats[i] = await f(elements[i]!)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(n, elements.length) }, travailleur))
+  return resultats
+}

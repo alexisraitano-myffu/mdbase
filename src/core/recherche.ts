@@ -1,5 +1,5 @@
 import MiniSearch from 'minisearch'
-import type { LigneChargee } from './base'
+import { changeesSurPlace, type LigneChargee } from './base'
 import type { Schema } from './schema'
 import { DOSSIER_WIKI } from './wiki'
 
@@ -41,16 +41,31 @@ export class IndexRecherche {
   })
   private readonly documents = new Map<string, Document>()
 
-  /** Aligne l'index sur l'état des bases : ajouts, modifications et suppressions. */
+  /** Par base, à la dernière synchronisation : ses lignes, son schéma et les documents qu'elle a donnés. */
+  private readonly parBase = new Map<string, { lignes: readonly LigneChargee[]; schema: Schema; ids: Set<string> }>()
+
+  /**
+   * Aligne l'index sur l'état des bases : ajouts, modifications et
+   * suppressions. Une base dont les lignes (même tableau) et le schéma n'ont
+   * pas changé depuis le dernier appel n'est pas parcourue.
+   */
   synchroniser(bases: Iterable<{ schema: Schema; lignes: readonly LigneChargee[] }>): void {
-    const vus = new Set<string>()
+    const vues = new Set<string>()
     for (const { schema, lignes } of bases) {
+      vues.add(schema.id)
+      const avant = this.parBase.get(schema.id)
+      if (avant && avant.lignes === lignes && avant.schema === schema) continue
       // Une page du wiki (spec §22) : son titre et son corps seulement, jamais l'id de son parent.
       const champsTexte = schema.id === DOSSIER_WIKI ? [] : schema.colonnes.filter((c) => (c.type === 'text' || c.type === 'url') && c.cle !== schema.champTitre)
-      for (const l of lignes) {
+      // Mêmes lignes aux mêmes places, sans doublon : seules les lignes changées sont relues.
+      const surPlace = avant && avant.schema === schema && avant.ids.size === lignes.length ? changeesSurPlace(avant.lignes, lignes) : null
+      const ids = surPlace ? avant!.ids : new Set<string>()
+      for (const l of surPlace ? surPlace.map((c) => c.apres) : lignes) {
         const id = `${schema.id}/${l.id}`
-        if (vus.has(id)) continue // id en double : la première ligne l'emporte, comme partout
-        vus.add(id)
+        if (!surPlace) {
+          if (ids.has(id)) continue // id en double : la première ligne l'emporte, comme partout
+          ids.add(id)
+        }
         const lire = (cle: string) => {
           const c = l.cellules[cle]
           return c?.etat === 'ok' && typeof c.valeur === 'string' ? c.valeur : ''
@@ -63,18 +78,25 @@ export class IndexRecherche {
           texte: champsTexte.map((c) => lire(c.cle)).filter(Boolean).join(' · '),
           corps: l.corps,
         }
-        const avant = this.documents.get(id)
-        if (avant && avant.titre === doc.titre && avant.texte === doc.texte && avant.corps === doc.corps) continue
-        if (avant) this.index.discard(id)
+        const existant = this.documents.get(id)
+        if (existant && existant.titre === doc.titre && existant.texte === doc.texte && existant.corps === doc.corps) continue
+        if (existant) this.index.discard(id)
         this.index.add(doc)
         this.documents.set(id, doc)
       }
+      for (const id of avant?.ids ?? []) if (!ids.has(id)) this.retirer(id)
+      this.parBase.set(schema.id, { lignes, schema, ids })
     }
-    for (const id of [...this.documents.keys()]) {
-      if (vus.has(id)) continue
-      this.index.discard(id)
-      this.documents.delete(id)
+    for (const [base, { ids }] of this.parBase) if (!vues.has(base)) {
+      for (const id of ids) this.retirer(id)
+      this.parBase.delete(base)
     }
+  }
+
+  private retirer(id: string) {
+    if (!this.documents.has(id)) return
+    this.index.discard(id)
+    this.documents.delete(id)
   }
 
   chercher(requete: string, limite = 50): Resultat[] {
@@ -106,9 +128,32 @@ export class IndexRecherche {
   }
 }
 
+/**
+ * Le corps tel qu'on le lit, pour un extrait : sans marques de titre, de liste,
+ * de case, de citation ni d'emphase ; un lien garde son texte, un lien vers une
+ * ligne son titre (`[[chemin--id|Titre]]`) ; les lignes se suivent sur une seule.
+ */
+export function texteSansMarques(corps: string): string {
+  return corps
+    .split('\n')
+    .map((l) =>
+      l
+        .replace(/^\s*(#{1,6}\s+|>\s?|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/, '')
+        .replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1')
+        .replace(/\[\[([^\]]*)\]\]/g, '$1')
+        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/(\*\*|__|~~|`)/g, '')
+        .replace(/(^|[^\p{L}\p{N}_*])[*_]([^*_\s][^*_]*?)[*_](?![\p{L}\p{N}_])/gu, '$1$2')
+        .trim(),
+    )
+    .filter((l) => l !== '' && !/^(-{3,}|\*{3,}|_{3,}|\|?[\s:-]+\|[\s|:-]*)$/.test(l))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+}
+
 /** Premier passage (titre exclu : il est déjà affiché) où apparaît un des termes trouvés. */
 function extrait(doc: Document, termes: string[]): { extrait: string; surlignages: [number, number][] } {
-  for (const source of [doc.texte, doc.corps.replace(/\s+/g, ' ')]) {
+  for (const source of [doc.texte, texteSansMarques(doc.corps)]) {
     const n = normaliser(source)
     const positions = termes.flatMap((t) => {
       const i = n.indexOf(t)

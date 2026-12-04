@@ -10,6 +10,7 @@ import {
   ongletsDe,
   ongletTaches,
   proprietesVisibles,
+  saisiesPuisCalculees,
   type Affichage,
   type MiseEnPage,
   type OngletPage,
@@ -26,7 +27,7 @@ import { Tableau } from './Tableau'
 import { useAujourdhui } from './useAujourdhui'
 import { useLargeurPanneau } from './useLargeurPanneau'
 import { DonneesDe, useConsultation } from './mode'
-import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, ListChecks, Maximize2, Minimize2, Plus, TriangleAlert, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, LayoutTemplate, ListChecks, Maximize2, Minimize2, Plus, TriangleAlert, X } from 'lucide-react'
 import { Choix } from './Choix'
 import { ContenusLies, ReglageContenus } from './ContenusLies'
 import { Retroliens } from './Retroliens'
@@ -296,6 +297,8 @@ function Proprietes({ depot, ligne, mep }: { depot: DepotBase; ligne: LigneCharg
   const { espace } = useEspace()
   const [voirMasquees, setVoirMasquees] = useState(false)
   const { visibles, masquees } = proprietesVisibles(depot.schema, mep, ligne)
+  // Ce qu'on saisit d'abord ; ce que l'app calcule ensuite, sous un filet.
+  const { saisies, calculees } = saisiesPuisCalculees(visibles)
   const creerOption = async (cle: string, label: string) => (await espace.ajouterOption(depot.schema.id, cle, label)).label
   const rangee = (c: (typeof visibles)[number]) => (
     <div key={c.cle} className="propriete">
@@ -310,7 +313,13 @@ function Proprietes({ depot, ligne, mep }: { depot: DepotBase; ligne: LigneCharg
   )
   return (
     <div className="proprietes">
-      {visibles.map(rangee)}
+      {saisies.map(rangee)}
+      {calculees.length > 0 && (
+        <>
+          {saisies.length > 0 && <div className="filet-calculees">Calculé</div>}
+          {calculees.map(rangee)}
+        </>
+      )}
       {voirMasquees && masquees.map(rangee)}
       {masquees.length > 0 && (
         <button className="discret voir-masquees" onClick={() => setVoirMasquees(!voirMasquees)}>
@@ -413,7 +422,8 @@ function ReglagesPage(p: {
 
   return (
     <>
-      <button ref={ancre} className="discret" onClick={() => setOuvert(true)}>
+      <button ref={ancre} className="discret" onClick={() => setOuvert(true)} title="Mise en page de la fiche : champs affichés, onglets">
+        <Icone de={LayoutTemplate} taille={14} />
         {mep.nom} <Icone de={ChevronDown} taille={12} />
       </button>
       {ouvert && (

@@ -145,6 +145,29 @@ test('supprimer une base : portée montrée, relations converties en texte, doss
   expect(await espace.lire('_dashboards/pilotage.yaml')).not.toContain('base: clients')
 })
 
+test('icône et couleur d’une base : choisies dans son menu, écrites dans son schéma, montrées dans la barre latérale et en tête', async ({ espace, page }) => {
+  await espace.base('Projets')
+  const entree = page.locator('.entree-base', { hasText: 'Projets' })
+  await entree.click({ button: 'right' })
+  await page.getByRole('button', { name: 'Icône et couleur…' }).click()
+  const choix = page.getByRole('dialog', { name: 'Icône et couleur de Projets' })
+  await choix.getByRole('button', { name: 'rose' }).click()
+  await choix.getByRole('button', { name: 'rocket' }).click()
+  await expect(choix.getByRole('button', { name: 'rocket' })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => espace.lire('projets/_schema.yaml')).toContain('nom: Projets\nicone: rocket\ncouleur: rose\n')
+  await expect(entree.locator('.pastille-base svg')).toHaveCount(1)
+  await expect(entree.locator('.pastille-base')).toHaveCSS('background-color', 'rgb(245, 224, 233)')
+  await expect(page.locator('h1 .pastille-base svg')).toHaveCount(1)
+
+  // L'initiale et le gris : les clés quittent le fichier, le nom reste le texte de l'entrée.
+  await choix.getByRole('button', { name: 'Initiale' }).click()
+  await choix.getByRole('button', { name: 'gris' }).click()
+  await expect.poll(() => espace.lire('projets/_schema.yaml')).not.toMatch(/icone|couleur: rose/)
+  await page.keyboard.press('Escape')
+  await expect(entree.locator('.pastille-base')).toHaveAttribute('data-initiale', 'P')
+  await expect(page.locator('h1')).toHaveText('Projets')
+})
+
 test('dupliquer une base : copie placée après l’original, lignes et relations reprises', async ({ espace, page }) => {
   await espace.base('Clients')
   await page.locator('.entree-base', { hasText: 'Clients' }).click({ button: 'right' })
@@ -181,7 +204,7 @@ test.describe('filtres et tris', () => {
     await ligne.locator('input').press('Enter')
     await page.keyboard.press('Escape')
     await expect(titres(page)).toHaveText(['Site vitrine'])
-    await expect(page.getByRole('button', { name: 'Filtrer (1)' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '1 filtre' })).toBeVisible()
   })
 
   test('plusieurs statuts en une ligne de filtre : « parmi » par défaut, « pas parmi » pour exclure', async ({ espace, page }) => {
@@ -206,7 +229,7 @@ test.describe('filtres et tris', () => {
     await espace.retourSurOnglet()
     await espace.base('Projets')
     await expect(titres(page)).toHaveText(['Site vitrine', 'Application mobile'])
-    await page.getByRole('button', { name: 'Filtrer (2)' }).click()
+    await page.getByRole('button', { name: '2 filtres' }).click()
     const groupes = page.locator('.flottant .groupes-ou')
     await expect(groupes).toContainText('Et au moins un de ces groupes')
     await expect(groupes.locator('.ligne-filtre')).toHaveText(['SoitTitre contient site', 'OuTitre contient mobile'])
@@ -251,7 +274,7 @@ test.describe('filtres et tris', () => {
   test('tri décroissant sur l’échéance', async ({ espace, page }) => {
     await espace.base('Projets')
     await expect(titres(page)).toHaveText(['Audit sécurité', 'Boutique en ligne', 'Site vitrine', 'Application mobile'])
-    await page.getByRole('button', { name: 'Trier (1)' }).click()
+    await page.getByRole('button', { name: 'Tri : Échéance' }).click()
     await choisir(page.locator('.flottant .ligne-filtre').getByRole('button', { name: 'Sens du tri' }), 'décroissant')
     await page.keyboard.press('Escape')
     await expect(titres(page)).toHaveText(['Application mobile', 'Site vitrine', 'Boutique en ligne', 'Audit sécurité'])

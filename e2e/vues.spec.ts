@@ -30,6 +30,17 @@ test('socle : les bases du dossier sont listées dans la barre latérale', async
 })
 
 test.describe('pages', () => {
+  test('fiche : les propriétés saisies d’abord, les calculées ensuite sous « Calculé » ; la mise en page se nomme', async ({ espace, page }) => {
+    await espace.ouvrirPage('Projets', 'Site vitrine')
+    const noms = await page.locator('.proprietes > .propriete .nom-propriete').allTextContents()
+    const filet = await page.locator('.proprietes > *').evaluateAll((els) => els.findIndex((e) => e.classList.contains('filet-calculees')))
+    expect(filet).toBeGreaterThan(0)
+    expect(noms.slice(0, filet)).toEqual(expect.arrayContaining(['Statut', 'Client', 'Budget']))
+    expect(noms.slice(filet)).toEqual(expect.arrayContaining(['Heures', 'Avancement', 'Jours restants']))
+    expect(noms.slice(filet)).not.toContain('Budget')
+    await expect(page.locator('.entete-page button', { hasText: 'Par défaut' })).toHaveAttribute('title', /Mise en page/)
+  })
+
   test('propriété modifiée depuis la page, contenu Markdown écrit dans le corps du fichier', async ({ espace, page }) => {
     await espace.ouvrirPage('Projets', 'Site vitrine')
     const budget = page.locator('.propriete', { hasText: 'Budget' }).first().locator('.valeur-propriete')
@@ -284,6 +295,23 @@ test.describe('pages', () => {
 })
 
 test.describe('kanban', () => {
+  test('une carte nomme ses nombres et ses dates, pas ses pastilles ; un champ vide ne laisse pas de nom seul', async ({ espace, page }) => {
+    await espace.base('Projets')
+    await page.locator('.onglet', { hasText: 'Par statut' }).click()
+    const carte = page.locator('.carte', { hasText: 'Site vitrine' })
+    await expect(carte.locator('.champ-carte', { hasText: 'Échéance' })).toHaveText(/Échéance\s*15\/10\/2026/)
+    await expect(carte.locator('.champ-carte', { hasText: 'Avancement' })).toHaveText(/Avancement\s*33,33 %/)
+    await expect(carte.locator('.champ-carte', { hasText: 'Acme' }).locator('.libelle-champ')).toHaveCount(0)
+
+    await espace.base('Clients')
+    const acme = page.locator('.carte', { hasText: 'Acme' })
+    await expect(acme.locator('.libelle-champ')).toHaveText(['Nb projets', 'Heures', 'Avancement moyen'])
+    // Une échéance effacée : ni valeur, ni nom.
+    await espace.ecrire('projets/site-vitrine--psite001.md', (await espace.lire('projets/site-vitrine--psite001.md')).replace(/echeance: .*\n/, ''))
+    await espace.base('Projets')
+    await expect(carte.locator('.libelle-champ', { hasText: 'Échéance' })).toHaveCount(0)
+  })
+
   test('glisser une carte dans une autre colonne change sa valeur', async ({ espace, page }) => {
     await espace.base('Projets')
     await page.locator('.onglet', { hasText: 'Par statut' }).click()
@@ -331,6 +359,19 @@ test.describe('kanban', () => {
 test.describe('vues temporelles', () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-09-25T10:00:00'))
+  })
+
+  test('timeline : une barre commencée hors de l’écran garde son titre entier, contre la colonne des titres', async ({ espace, page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await espace.base('Tâches')
+    await page.locator('.onglet', { hasText: 'Planning' }).click()
+    const barre = page.locator('.tl-barre', { hasText: 'Entretiens' })
+    const colonne = (await page.locator('.tl-coin').boundingBox())!
+    // La barre commence sous la colonne des titres…
+    await expect.poll(async () => (await barre.boundingBox())!.x).toBeLessThan(colonne.x + colonne.width)
+    // … mais son titre s'arrête contre elle, lisible en entier.
+    const titre = (await barre.locator('.titre-evt').boundingBox())!
+    expect(titre.x).toBeGreaterThanOrEqual(colonne.x + colonne.width)
   })
 
   test('timeline : glisser une barre d’une semaine décale début et échéance', async ({ espace, page }) => {
@@ -655,6 +696,19 @@ test.describe('timeline en arbre', () => {
 })
 
 test.describe('dashboards et recherche', () => {
+  test('un bloc montre ses outils au survol ; un filtre ou un tri posé reste visible', async ({ espace, page }) => {
+    expect(espace).toBeTruthy()
+    await page.locator('.entree-base', { hasText: 'Pilotage' }).click()
+    const projets = page.locator('.bloc-dashboard', { hasText: 'Par statut' })
+    await page.locator('h1').hover()
+    await expect(projets.getByRole('button', { name: 'Options du bloc' })).toHaveCSS('opacity', '0')
+    await expect(projets.getByRole('button', { name: 'Filtrer' })).toHaveCSS('opacity', '0')
+    await expect(projets.getByRole('button', { name: 'Tri : Échéance' })).toHaveCSS('opacity', '1')
+    await projets.hover()
+    await expect(projets.getByRole('button', { name: 'Options du bloc' })).toHaveCSS('opacity', '1')
+    await expect(projets.getByRole('button', { name: 'Filtrer' })).toHaveCSS('opacity', '1')
+  })
+
   test('nouveau dashboard : fichier créé, bloc ajouté depuis une vue de base', async ({ espace, page }) => {
     await page.getByRole('button', { name: 'Nouveau dashboard' }).click()
     await page.keyboard.type('Suivi')
@@ -868,6 +922,9 @@ test.describe('dashboards et recherche', () => {
     await page.keyboard.press('Control+k')
     await page.locator('.champ-recherche').fill('salon')
     await expect(page.locator('.resultat').first()).toContainText('Site vitrine')
+    // L'extrait se lit comme le texte, sans les marques Markdown du corps.
+    await expect(page.locator('.resultat').first()).toContainText('Objectif Refaire le site vitrine')
+    await expect(page.locator('.resultat').first()).not.toContainText('##')
     await page.keyboard.press('Enter')
     await expect(page.locator('.titre-page')).toHaveValue('Site vitrine')
     expect(espace).toBeTruthy()
@@ -900,6 +957,30 @@ test('options d’affichage : pleine largeur, taille et police des pages, densit
   await expect.poll(async () => (await espace.rangee('Intégration').boundingBox())!.height).toBeLessThanOrEqual(29)
 
   // Gardées sur la machine, jamais dans le dossier.
-  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('mdbase.affichage')))!)).toEqual({ pleineLargeur: true, taille: 'grande', police: 'serif', densite: 'compacte' })
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('mdbase.affichage')))!)).toEqual({ theme: 'systeme', pleineLargeur: true, taille: 'grande', police: 'serif', densite: 'compacte' })
   expect(await espace.lire('_wiki/notes--wnote001.md')).toContain('titre: Notes\n---\nUn texte')
+})
+
+test('vue vide : une base sans ligne dit comment créer la première, une vue filtrée dit pourquoi elle est vide', async ({ page, espace }) => {
+  await espace.ecrire('notes/_schema.yaml', 'version: 1\nid: notes\nnom: Notes\nchamp_titre: titre\ncolonnes:\n  - { cle: titre, nom: Titre, type: text }\n')
+  await espace.ecrire('clients/_vues/vide.yaml', 'id: vide\nnom: Vide\ntype: tableau\nfiltres_rapides:\n  - { colonne: secteur, operateur: parmi, valeur: [ Agriculture ] }\n')
+  await espace.retourSurOnglet()
+
+  await espace.base('Notes')
+  const vide = page.locator('.etat-vide')
+  await expect(vide).toContainText('Aucune ligne pour l’instant')
+  await expect(vide).toContainText('« notes »')
+  await page.getByRole('button', { name: /Nouvelle ligne/ }).first().click()
+  await expect(page.locator('.rangee input:focus')).toBeVisible()
+  await page.keyboard.type('Première')
+  await page.keyboard.press('Enter')
+  await expect(espace.rangee('Première')).toBeVisible()
+  await expect(vide).toHaveCount(0)
+
+  await espace.base('Clients')
+  await page.locator('.onglets-vues, .onglets').getByText('Vide', { exact: true }).click()
+  await expect(vide).toContainText(/Aucune des \d+ lignes de la base ne passe les filtres de cette vue/)
+  await vide.getByRole('button', { name: 'Effacer les filtres rapides' }).click()
+  await expect(vide).toHaveCount(0)
+  await expect.poll(() => espace.lire('clients/_vues/vide.yaml')).not.toContain('Agriculture')
 })

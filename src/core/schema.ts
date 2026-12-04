@@ -55,6 +55,10 @@ export type Schema = {
   ordreVues: string[]
   /** Base remplie par une source externe (§16, Jira) : en lecture seule dans l'app. */
   source?: Source
+  /** Icône de la base (nom d'une icône Lucide, `folder-kanban`) ; l'interface ignore un nom qu'elle ne connaît pas. */
+  icone?: string
+  /** Couleur de la base, une des couleurs nommées de l'espace (`bleu`). */
+  couleur?: string
 }
 
 /**
@@ -244,6 +248,8 @@ export function lireSchema(texte: string, idBase: string): LectureSchema {
       colonnes: typees,
       ordreVues: Array.isArray(brut.vues) ? brut.vues.filter((v): v is string => typeof v === 'string') : [],
       ...(brut.source !== undefined && { source: lireSource(brut.source) }),
+      ...(typeof brut.icone === 'string' && brut.icone !== '' && { icone: brut.icone }),
+      ...(typeof brut.couleur === 'string' && brut.couleur !== '' && { couleur: brut.couleur }),
     },
     avertissements,
   }

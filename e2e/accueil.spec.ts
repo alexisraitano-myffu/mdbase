@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, expect, test } from '@playwright/test'
+import { choisir } from './espace'
 
 // Accueil : essayer l'app sans rien installer, avec la démo copiée dans le
 // stockage du navigateur (voir src/adapters/fsa/demo.ts).
@@ -108,4 +109,54 @@ test('barre latérale : la réduire, la redéployer par un bouton ou Ctrl+B, et 
   await page.keyboard.press('ControlOrMeta+b')
   await expect(barre).toBeVisible()
   await page.screenshot({ path: 'test-results/barre-deployee.png' })
+})
+
+test('thème : suit le système par défaut, se fixe en clair ou en sombre, gardé sur la machine et posé dès l’ouverture', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Essayer avec la démo' }).click()
+  const html = page.locator('html')
+  const fond = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
+  await expect(html).toHaveAttribute('data-theme', 'clair')
+  const fondClair = await fond()
+
+  // Le système passe en sombre : l'app suit, sans recharger.
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(html).toHaveAttribute('data-theme', 'sombre')
+  expect(await fond()).not.toBe(fondClair)
+
+  // Fixé, il ne suit plus le système.
+  await page.getByRole('button', { name: 'Affichage' }).click()
+  const panneau = page.getByRole('dialog', { name: 'Affichage' })
+  await choisir(panneau.getByRole('button', { name: 'Thème' }), 'Clair')
+  await expect(html).toHaveAttribute('data-theme', 'clair')
+  await choisir(panneau.getByRole('button', { name: 'Thème' }), 'Sombre')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(html).toHaveAttribute('data-theme', 'sombre')
+  await page.keyboard.press('Escape')
+
+  // Gardé sur la machine, et posé dès l'ouverture suivante (l'accueil compris).
+  await page.reload()
+  await expect(html).toHaveAttribute('data-theme', 'sombre')
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('mdbase.affichage')))!)).toMatchObject({ theme: 'sombre' })
+})
+
+test('pendant la lecture du dossier, une esquisse de l’espace et son nom, pas un écran blanc', async ({ page }) => {
+  // Lecture retenue tant que le test ne la libère pas : un gros dossier, sans le générer.
+  await page.addInitScript(() => {
+    const lire = FileSystemFileHandle.prototype.getFile
+    FileSystemFileHandle.prototype.getFile = async function () {
+      const w = window as unknown as { retenir?: boolean }
+      while (w.retenir) await new Promise((r) => setTimeout(r, 20))
+      return lire.call(this)
+    }
+  })
+  await page.goto('./')
+  await page.evaluate(() => ((window as unknown as { retenir?: boolean }).retenir = true))
+  await page.getByRole('button', { name: 'Essayer avec la démo' }).click()
+  const esquisse = page.getByRole('status').filter({ hasText: /Lecture de « .+ »…/ })
+  await expect(esquisse).toBeVisible()
+  await expect(esquisse).toHaveAttribute('aria-busy', 'true')
+  await page.evaluate(() => ((window as unknown as { retenir?: boolean }).retenir = false))
+  await expect(page.locator('.nom-espace')).toHaveText('Espace de démo')
+  await expect(esquisse).toHaveCount(0)
 })

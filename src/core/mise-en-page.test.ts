@@ -1,3 +1,4 @@
+import type { Colonne } from './schema'
 import { describe, expect, it } from 'vitest'
 import type { LigneChargee } from './base'
 import { lireSchema } from './schema'
@@ -11,6 +12,7 @@ import {
   modifierMiseEnPage,
   ongletsDe,
   proprietesVisibles,
+  saisiesPuisCalculees,
   type MiseEnPage,
 } from './mise-en-page'
 
@@ -110,6 +112,20 @@ describe('règles d’affichage', () => {
     expect(vide.masquees.map((c) => c.cle)).toEqual(['heures', 'client'])
     const remplie = proprietesVisibles(schema, mep, ligne({ client: { etat: 'ok', valeur: ['c1'] } }))
     expect(remplie.visibles.map((c) => c.cle)).toEqual(['client', 'ouvertes'])
+  })
+
+  it('sépare les propriétés saisies des calculées, chacune dans l’ordre donné', () => {
+    const colonnes: Colonne[] = [
+      { cle: 'heures', nom: 'Heures', type: 'rollup', relation: 'taches', champ: 'heures', calcul: 'somme' },
+      { cle: 'statut', nom: 'Statut', type: 'select', options: [] },
+      { cle: 'jours', nom: 'Jours', type: 'formula', expression: '1' },
+      { cle: 'cree', nom: 'Créé le', type: 'created' },
+      { cle: 'client', nom: 'Client', type: 'relation', cible: 'clients', proprietaire: true, inverse: 'projets' },
+      { cle: 'taches', nom: 'Tâches', type: 'relation', cible: 'taches', proprietaire: false, inverse: 'projet' },
+    ]
+    const { saisies, calculees } = saisiesPuisCalculees(colonnes)
+    expect(saisies.map((c) => c.cle)).toEqual(['statut', 'client', 'taches'])
+    expect(calculees.map((c) => c.cle)).toEqual(['heures', 'jours', 'cree'])
   })
 
   it('le corps a son onglet seulement si la mise en page le dit', () => {

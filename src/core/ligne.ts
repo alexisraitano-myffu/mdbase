@@ -48,9 +48,12 @@ function decouper(texte: string): Decoupage | null {
 export function lireLigne(chemin: string, texte: string, schema: Schema): LectureLigne {
   const d = decouper(texte)
   if (!d) return { ok: false, raison: 'pas de frontmatter' }
-  const doc = parseDocument(d.frontmatter)
-  if (doc.errors.length > 0) return { ok: false, raison: `frontmatter illisible : ${doc.errors[0]!.message}` }
-  const donnees: unknown = doc.toJS()
+  let donnees: unknown = lireFrontmatterSimple(d.frontmatter)
+  if (donnees === null || Object.keys(donnees as object).length === 0) {
+    const doc = parseDocument(d.frontmatter)
+    if (doc.errors.length > 0) return { ok: false, raison: `frontmatter illisible : ${doc.errors[0]!.message}` }
+    donnees = doc.toJS()
+  }
   if (!estObjet(donnees)) return { ok: false, raison: 'frontmatter vide ou mal formé' }
 
   const id = donnees[CLE_ID]
@@ -165,4 +168,100 @@ function assembler(doc: Document, corps: string, crlf: boolean): string {
   if (crlf) frontmatter = frontmatter.replace(/\r?\n/g, '\r\n')
   const fin = crlf ? '\r\n' : '\n'
   return `---${fin}${frontmatter}---${fin}${corps}`
+}
+
+// ── Lecture rapide du frontmatter ──────────────────────────────────
+//
+// L'analyse complète par `yaml` coûte cher à l'ouverture d'un gros espace.
+// Le frontmatter que l'app écrit est presque toujours une suite de
+// `clé: valeur` simples ; on le lit alors directement. Au moindre doute
+// (commentaire, guillemets avec échappements, nombre écrit autrement,
+// indentation, ancre, bloc…), on rend `null` et `yaml` lit le fichier :
+// le résultat est toujours celui de `yaml` (vérifié par un test au hasard).
+
+const CLE_SIMPLE = /^[A-Za-z_][A-Za-z0-9_]*$/
+/** Mots que YAML (schéma « core ») lit comme nul ou booléen : jamais lus ici comme clé. */
+const MOTS_RESERVES = new Set(['null', 'Null', 'NULL', 'true', 'True', 'TRUE', 'false', 'False', 'FALSE', '__proto__'])
+const NOMBRE_SIMPLE = /^-?(0|[1-9]\d*)(\.\d+)?$/
+/** Tout ce que le schéma « core » lirait comme un nombre (entier, décimal, octal, hexadécimal, infini, NaN). */
+const NOMBRE_YAML = /^(?:[-+]?(?:\.\d+|\d+(?:\.\d*)?)(?:[eE][-+]?\d+)?|0o[0-7]+|0x[0-9a-fA-F]+|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/
+const INDICATEURS = new Set(['?', ':', ',', '[', ']', '{', '}', '#', '&', '*', '!', '|', '>', "'", '"', '%', '@', '`'])
+
+/** Valeur d'un scalaire ; `undefined` si on ne sait pas la lire à coup sûr. */
+function scalaire(s: string, dansListe: boolean): unknown {
+  if (s === '' || s === '~' || s === 'null' || s === 'Null' || s === 'NULL') return null
+  if (s === 'true' || s === 'True' || s === 'TRUE') return true
+  if (s === 'false' || s === 'False' || s === 'FALSE') return false
+  if (s[0] === "'") {
+    if (dansListe || !/^'(?:[^']|'')*'$/.test(s)) return undefined
+    return s.slice(1, -1).replace(/''/g, "'")
+  }
+  if (s[0] === '"') return !dansListe && /^"[^"\\]*"$/.test(s) ? s.slice(1, -1) : undefined
+  if (INDICATEURS.has(s[0]!) || (s[0] === '-' && (s.length === 1 || s[1] === ' '))) return undefined
+  if (s.includes(': ') || s.includes(' #') || s.endsWith(':') || s.includes('\t')) return undefined
+  if (dansListe && /[[\]{},]/.test(s)) return undefined
+  if (NOMBRE_SIMPLE.test(s)) return Number(s)
+  if (NOMBRE_YAML.test(s)) return undefined
+  return s
+}
+
+/**
+ * Le frontmatter lu sans `yaml` quand il est simple : `clé: scalaire`,
+ * `clé: [a, b]` ou une clé suivie d'une liste en `- élément`. `null` sinon.
+ */
+export function lireFrontmatterSimple(texte: string): Record<string, unknown> | null {
+  if (texte.includes('\r')) return null
+  const lignes = texte.split('\n')
+  if (lignes.at(-1) === '') lignes.pop()
+  const r: Record<string, unknown> = {}
+  for (let i = 0; i < lignes.length; i++) {
+    const ligne = lignes[i]!
+    const deuxPoints = ligne.indexOf(':')
+    if (deuxPoints <= 0) return null
+    const cle = ligne.slice(0, deuxPoints)
+    if (!CLE_SIMPLE.test(cle) || MOTS_RESERVES.has(cle) || Object.hasOwn(r, cle)) return null
+    const reste = ligne.slice(deuxPoints + 1)
+    if (reste !== '' && reste[0] !== ' ') return null
+    const s = reste.trim()
+    if (s === '') {
+      // Liste en `- élément` sur les lignes suivantes, toutes à la même indentation.
+      const liste: unknown[] = []
+      let indentation: string | null = null
+      while (i + 1 < lignes.length) {
+        const m = /^( *)- (.*)$/.exec(lignes[i + 1]!)
+        if (!m) break
+        if (indentation === null) indentation = m[1]!
+        else if (m[1] !== indentation) return null
+        const v = scalaire(m[2]!.trim(), false)
+        if (v === undefined || m[2]!.trim() === '') return null
+        liste.push(v)
+        i++
+      }
+      if (i + 1 < lignes.length && /^[ -]/.test(lignes[i + 1]!)) return null
+      r[cle] = indentation === null ? null : liste
+      continue
+    }
+    if (s[0] === '[') {
+      if (!s.endsWith(']') || s.includes('#')) return null
+      const interieur = s.slice(1, -1).trim()
+      if (interieur === '') {
+        r[cle] = []
+        continue
+      }
+      const elements = interieur.split(',').map((x) => x.trim())
+      const valeurs: unknown[] = []
+      for (const e of elements) {
+        if (e === '') return null
+        const v = scalaire(e, true)
+        if (v === undefined) return null
+        valeurs.push(v)
+      }
+      r[cle] = valeurs
+      continue
+    }
+    const v = scalaire(s, false)
+    if (v === undefined) return null
+    r[cle] = v
+  }
+  return r
 }

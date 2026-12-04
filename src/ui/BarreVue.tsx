@@ -14,7 +14,7 @@ import { Icone, ICONES, ICONES_VUES } from './icones'
 import { TYPES_GROUPE_KANBAN } from './Kanban'
 import { OrdreGroupes } from './OrdreGroupes'
 import { Pastilles } from './Pastilles'
-import { ArrowDown, ArrowUp, ChartGantt, ChevronRight, Plus, Store, Tag, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChartGantt, ChevronRight, ListFilter, Plus, SlidersHorizontal, Store, Tag, X, type LucideIcon } from 'lucide-react'
 import { ouvrirMagasin, useTypesActifs } from './modules'
 import { Choix, type EntreeChoix } from './Choix'
 import { Interrupteur, Reglage, Section, Visibilite } from './reglages'
@@ -92,16 +92,20 @@ export function reglagesParDefaut(type: TypeVue, schema: Schema, espace?: { etat
 /** Filtrer, Trier et Options d'une vue ; `modifier` enregistre dans le fichier de la vue ou dans le dashboard. */
 export function OutilsVue({ schema, vue, modifier }: { schema: Schema; vue: Vue; modifier: (m: ModificationVue) => void }) {
   const nbFiltres = vue.filtres.length + (vue.filtresOu?.length ?? 0)
+  // L'état se lit dans le libellé : ce qui filtre, ce qui trie.
+  const premierTri = vue.tris[0]
+  const nomTri = premierTri ? (schema.colonnes.find((c) => c.cle === premierTri.colonne)?.nom ?? premierTri.colonne) : ''
+  const libelleTri = premierTri ? `Tri : ${nomTri}${vue.tris.length > 1 ? ` +${vue.tris.length - 1}` : ''}` : 'Trier'
   return (
     <div className="outils-vue">
-      <Panneau libelle={`Filtrer${nbFiltres ? ` (${nbFiltres})` : ''}`} actif={nbFiltres > 0} large>
+      <Panneau icone={ListFilter} libelle={nbFiltres ? `${nbFiltres} filtre${nbFiltres > 1 ? 's' : ''}` : 'Filtrer'} actif={nbFiltres > 0} large>
         <EditeurFiltres schema={schema} filtres={vue.filtres} changer={(filtres) => modifier({ filtres })} />
         {vue.filtresOu?.length ? <GroupesOu schema={schema} groupes={vue.filtresOu} retirer={() => modifier({ filtresOu: [] })} /> : null}
       </Panneau>
-      <Panneau libelle={`Trier${vue.tris.length ? ` (${vue.tris.length})` : ''}`} actif={vue.tris.length > 0}>
+      <Panneau icone={premierTri ? (premierTri.sens === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown} libelle={libelleTri} actif={vue.tris.length > 0}>
         <EditeurTris schema={schema} tris={vue.tris} changer={(tris) => modifier({ tris })} />
       </Panneau>
-      <Panneau libelle="Options" actif={false}>
+      <Panneau icone={SlidersHorizontal} libelle="Options" actif={false}>
         {vue.type === 'kanban' || vue.type === 'collection' ? (
           <OptionsCartes schema={schema} vue={vue} modifier={modifier} />
         ) : vue.type === 'calendrier' || vue.type === 'timeline' ? (
@@ -276,12 +280,13 @@ function GroupesOu({ schema, groupes, retirer }: { schema: Schema; groupes: Filt
   )
 }
 
-function Panneau({ libelle, actif, large, children }: { libelle: string; actif: boolean; large?: boolean; children: ReactNode }) {
+function Panneau({ icone, libelle, actif, large, children }: { icone: LucideIcon; libelle: string; actif: boolean; large?: boolean; children: ReactNode }) {
   const [ouvert, setOuvert] = useState(false)
   const ancre = useRef<HTMLButtonElement>(null)
   return (
     <>
       <button ref={ancre} className={`discret outil ${actif ? 'actif' : ''}`} onClick={() => setOuvert(true)}>
+        <Icone de={icone} taille={14} />
         {libelle}
       </button>
       {ouvert && (

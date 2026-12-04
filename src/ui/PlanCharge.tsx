@@ -97,10 +97,8 @@ function bandeau(maille: Maille, colonnes: Periode[]): { libelle: string; n: num
 
 
 /** Mélange de deux couleurs `#rrggbb` : `t` = 0 donne `a`, 1 donne `b`. */
-function melange(a: string, b: string, t: number): string {
-  const canal = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16)
-  return `#${[0, 1, 2].map((i) => Math.round(canal(a, i) + (canal(b, i) - canal(a, i)) * t).toString(16).padStart(2, '0')).join('')}`
-}
+/** Mélange de deux couleurs CSS (variables comprises), `t` de 0 (a) à 1 (b). */
+const melange = (a: string, b: string, t: number): string => `color-mix(in srgb, ${a}, ${b} ${Math.round(t * 100)}%)`
 
 /** Texte d'une cellule, vide si elle n'en a pas. */
 const texteDe = (l: LigneChargee, cle: string) => {
@@ -944,11 +942,11 @@ function GraphiqueCharge(p: {
                   const yp = y(haut - v + (v - prov))
                   return (
                     <g key={c}>
-                      <rect x={x} y={prov > 0 ? yp : y1} width={largeurBarre} height={Math.max(0, y0 - (prov > 0 ? yp : y1))} fill={p.couleur(c, parEffectif)} className="segment-charge">
+                      <rect x={x} y={prov > 0 ? yp : y1} width={largeurBarre} height={Math.max(0, y0 - (prov > 0 ? yp : y1))} style={{ fill: p.couleur(c, parEffectif) }} className="segment-charge">
                         <title>{`${p.nom(c, parEffectif)} : ${nombre(v)} j${prov > 0 ? `, dont ${nombre(prov)} j provisoires` : ''}`}</title>
                       </rect>
                       {prov > 0 && (
-                        <rect x={x} y={y1} width={largeurBarre} height={Math.max(0, yp - y1)} fill={p.couleur(c, parEffectif)} className="segment-charge provisoire">
+                        <rect x={x} y={y1} width={largeurBarre} height={Math.max(0, yp - y1)} style={{ fill: p.couleur(c, parEffectif) }} className="segment-charge provisoire">
                           <title>{`${p.nom(c, parEffectif)} : ${nombre(v)} j, dont ${nombre(prov)} j provisoires`}</title>
                         </rect>
                       )}
