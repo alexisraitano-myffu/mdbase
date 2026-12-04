@@ -672,6 +672,19 @@ test.describe('timeline en arbre', () => {
 })
 
 test.describe('dashboards et recherche', () => {
+  test('un bloc montre ses outils au survol ; un filtre ou un tri posé reste visible', async ({ espace, page }) => {
+    expect(espace).toBeTruthy()
+    await page.locator('.entree-base', { hasText: 'Pilotage' }).click()
+    const projets = page.locator('.bloc-dashboard', { hasText: 'Par statut' })
+    await page.locator('h1').hover()
+    await expect(projets.getByRole('button', { name: 'Options du bloc' })).toHaveCSS('opacity', '0')
+    await expect(projets.getByRole('button', { name: 'Filtrer' })).toHaveCSS('opacity', '0')
+    await expect(projets.getByRole('button', { name: 'Tri : Échéance' })).toHaveCSS('opacity', '1')
+    await projets.hover()
+    await expect(projets.getByRole('button', { name: 'Options du bloc' })).toHaveCSS('opacity', '1')
+    await expect(projets.getByRole('button', { name: 'Filtrer' })).toHaveCSS('opacity', '1')
+  })
+
   test('nouveau dashboard : fichier créé, bloc ajouté depuis une vue de base', async ({ espace, page }) => {
     await page.getByRole('button', { name: 'Nouveau dashboard' }).click()
     await page.keyboard.type('Suivi')

@@ -1032,7 +1032,13 @@ textarea.code { font-family: var(--police-code); font-size: 0.85em; width: 100%;
 .contenu:has(> .zone-vue > .zone-dashboard) { background: var(--fond-doux); }
 .zone-dashboard { container-type: inline-size; font-family: var(--police-dashboard, inherit); }
 .bloc-dashboard { border: none; border-radius: 12px; padding: 12px 14px 14px; background: var(--surface); box-shadow: var(--ombre-bloc); }
-.bloc-dashboard .entete-bloc .nom-vue-bloc, .bloc-dashboard .entete-bloc .lien-base { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texte-doux); }
+.bloc-dashboard .entete-bloc .nom-vue-bloc { font-size: 14px; font-weight: 600; color: var(--texte); }
+.bloc-dashboard .entete-bloc .lien-base { font-size: 14px; font-weight: 500; color: var(--discret); padding-left: 2px; padding-right: 2px; }
+/* Outils d'un bloc et étiquette de sa vue : au survol ou au focus ; un outil qui agit (filtre, tri) reste visible. */
+.outils-bloc { display: flex; align-items: center; gap: 2px; }
+.outils-bloc button, .bloc-dashboard .etiquette-bloc { opacity: 0; }
+.bloc-dashboard:is(:hover, :focus-within) :is(.outils-bloc button, .etiquette-bloc), .outils-bloc button:is(.actif, [aria-expanded='true']) { opacity: 1; }
+@media (hover: none) { .outils-bloc button, .bloc-dashboard .etiquette-bloc { opacity: 1; } }
 .bloc-fiche .contenu-bloc { height: auto; overflow: visible; }
 .bloc-fiche .entete-bloc > button { opacity: 0; }
 .bloc-fiche:hover .entete-bloc > button, .bloc-fiche:focus-within .entete-bloc > button, .bloc-fiche .entete-bloc > button[aria-expanded='true'] { opacity: 1; }
@@ -1096,6 +1102,10 @@ textarea.code { font-family: var(--police-code); font-size: 0.85em; width: 100%;
 .ajout-requete, .parametre-analyse { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
 .en-capture :is([aria-label="Options du bloc"], [aria-label="Réglages du bloc"], .poignee-glisse, .deplacer-rangee, .poignee-largeur, .poignee-hauteur, .ajout-bloc, .titre-et-outils-dashboard button) { visibility: hidden; }
 .ajout-bloc.compact { align-self: stretch; width: 36px; padding: 0; font-size: 1.2em; border: 1px dashed var(--bordure-forte); border-radius: 8px; }
+/* « + » d'une rangée : seulement quand on est sur la rangée, pas en colonne pointillée permanente. */
+.rangee-dashboard .ajout-bloc.compact { opacity: 0; }
+.rangee-dashboard:is(:hover, :focus-within) .ajout-bloc.compact, .ajout-bloc.compact[aria-expanded='true'] { opacity: 1; }
+@media (hover: none) { .rangee-dashboard .ajout-bloc.compact { opacity: 1; } }
 .deplacer-rangee { width: 24px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; visibility: hidden; margin-left: -6px; }
 .rangee-dashboard:hover .deplacer-rangee { visibility: visible; }
 .deplacer-rangee button { padding: 0 6px; }
@@ -1865,7 +1875,7 @@ svg.chevron-section { transition: transform 150ms var(--ease-out), opacity 150ms
   .tl-barre.pose, .tl-point.pose { transition: none; }
   :is(button.principal, button.danger, .pilule):not(:disabled):active { transform: none; }
   svg.pli, svg.chevron-details, input.interrupteur, input.interrupteur::after { transition: none; }
-  svg.chevron-section { transition: opacity 150ms var(--ease-out); }
+  svg.chevron-section { }
 }
 
 /* Plein écran d'une vue : ni barre latérale, ni titre, le contenu prend toute la fenêtre */
@@ -1996,7 +2006,7 @@ kbd.touche svg.icone { margin: 0; }
   border: 1px solid color-mix(in srgb, var(--barre-texte) 22%, var(--barre-fond));
 }
 /* Actions d'un élément de l'inbox : plus nettes au survol */
-.actions-element { transition: opacity 150ms var(--ease-out); }
+.actions-element { }
 
 /* Plan de charge (spec §21) : grille ressources × semaines ; la couleur ne dit que l'état de la case. */
 :root {
