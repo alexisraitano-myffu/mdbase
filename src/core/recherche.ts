@@ -128,9 +128,32 @@ export class IndexRecherche {
   }
 }
 
+/**
+ * Le corps tel qu'on le lit, pour un extrait : sans marques de titre, de liste,
+ * de case, de citation ni d'emphase ; un lien garde son texte, un lien vers une
+ * ligne son titre (`[[chemin--id|Titre]]`) ; les lignes se suivent sur une seule.
+ */
+export function texteSansMarques(corps: string): string {
+  return corps
+    .split('\n')
+    .map((l) =>
+      l
+        .replace(/^\s*(#{1,6}\s+|>\s?|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/, '')
+        .replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1')
+        .replace(/\[\[([^\]]*)\]\]/g, '$1')
+        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/(\*\*|__|~~|`)/g, '')
+        .replace(/(^|[^\p{L}\p{N}_*])[*_]([^*_\s][^*_]*?)[*_](?![\p{L}\p{N}_])/gu, '$1$2')
+        .trim(),
+    )
+    .filter((l) => l !== '' && !/^(-{3,}|\*{3,}|_{3,}|\|?[\s:-]+\|[\s|:-]*)$/.test(l))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+}
+
 /** Premier passage (titre exclu : il est déjà affiché) où apparaît un des termes trouvés. */
 function extrait(doc: Document, termes: string[]): { extrait: string; surlignages: [number, number][] } {
-  for (const source of [doc.texte, doc.corps.replace(/\s+/g, ' ')]) {
+  for (const source of [doc.texte, texteSansMarques(doc.corps)]) {
     const n = normaliser(source)
     const positions = termes.flatMap((t) => {
       const i = n.indexOf(t)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LigneChargee } from './base'
 import { creerLigne, lireLigne, type Modifications } from './ligne'
-import { IndexRecherche } from './recherche'
+import { IndexRecherche, texteSansMarques } from './recherche'
 import { lireSchema } from './schema'
 
 const schema = lireSchema(
@@ -65,5 +65,29 @@ describe('IndexRecherche', () => {
     expect(i.chercher('paris')).toEqual([])
     expect(i.chercher('marseille').map((r) => r.ligne)).toEqual(['n0000002'])
     expect(i.chercher('courses')).toEqual([])
+  })
+})
+
+describe('texteSansMarques', () => {
+  it('lit le corps comme on le lit : sans marques Markdown, liens réduits à leur texte', () => {
+    const corps = [
+      '## Objectif',
+      '',
+      'Refaire le **site** vitrine d’_Acme_ avant le `salon`.',
+      '- Charte validée',
+      '- [x] Hébergement : voir [la doc](https://exemple.fr/doc)',
+      '1. Maquettes',
+      '> Point d’attention : [[taches/integration--t1|Intégration]] en retard',
+      '---',
+      '| a | b |',
+      '|---|---|',
+    ].join('\n')
+    expect(texteSansMarques(corps)).toBe(
+      'Objectif Refaire le site vitrine d’Acme avant le salon. Charte validée Hébergement : voir la doc Maquettes Point d’attention : Intégration en retard | a | b |',
+    )
+  })
+
+  it('garde les astérisques et soulignés qui ne sont pas de l’emphase', () => {
+    expect(texteSansMarques('ma_variable vaut 2 * 3')).toBe('ma_variable vaut 2 * 3')
   })
 })

@@ -867,6 +867,7 @@ rangees:
 - Raccourci `Ctrl+K`.
 - Recherche plein texte sur titres, champs texte et corps de toutes les bases.
 - Résultats groupés par base, ouverture de la page en un clic.
+- L'extrait d'un résultat se lit comme le texte [DÉCIDÉ, demandé par Alex le 04/12/2026] : sans marques Markdown (titres, listes, cases, citations, emphase) ; un lien garde son texte, un lien vers une ligne son titre.
 - Index en mémoire (MiniSearch ou équivalent), mis à jour à chaque écriture.
 
 Précisions d'implémentation :

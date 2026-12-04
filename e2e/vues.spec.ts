@@ -909,6 +909,9 @@ test.describe('dashboards et recherche', () => {
     await page.keyboard.press('Control+k')
     await page.locator('.champ-recherche').fill('salon')
     await expect(page.locator('.resultat').first()).toContainText('Site vitrine')
+    // L'extrait se lit comme le texte, sans les marques Markdown du corps.
+    await expect(page.locator('.resultat').first()).toContainText('Objectif Refaire le site vitrine')
+    await expect(page.locator('.resultat').first()).not.toContainText('##')
     await page.keyboard.press('Enter')
     await expect(page.locator('.titre-page')).toHaveValue('Site vitrine')
     expect(espace).toBeTruthy()
