@@ -139,3 +139,24 @@ test('thème : suit le système par défaut, se fixe en clair ou en sombre, gard
   await expect(html).toHaveAttribute('data-theme', 'sombre')
   expect(JSON.parse((await page.evaluate(() => localStorage.getItem('mdbase.affichage')))!)).toMatchObject({ theme: 'sombre' })
 })
+
+test('pendant la lecture du dossier, une esquisse de l’espace et son nom, pas un écran blanc', async ({ page }) => {
+  // Lecture retenue tant que le test ne la libère pas : un gros dossier, sans le générer.
+  await page.addInitScript(() => {
+    const lire = FileSystemFileHandle.prototype.getFile
+    FileSystemFileHandle.prototype.getFile = async function () {
+      const w = window as unknown as { retenir?: boolean }
+      while (w.retenir) await new Promise((r) => setTimeout(r, 20))
+      return lire.call(this)
+    }
+  })
+  await page.goto('./')
+  await page.evaluate(() => ((window as unknown as { retenir?: boolean }).retenir = true))
+  await page.getByRole('button', { name: 'Essayer avec la démo' }).click()
+  const esquisse = page.getByRole('status').filter({ hasText: /Lecture de « .+ »…/ })
+  await expect(esquisse).toBeVisible()
+  await expect(esquisse).toHaveAttribute('aria-busy', 'true')
+  await page.evaluate(() => ((window as unknown as { retenir?: boolean }).retenir = false))
+  await expect(page.locator('.nom-espace')).toHaveText('Espace de démo')
+  await expect(esquisse).toHaveCount(0)
+})

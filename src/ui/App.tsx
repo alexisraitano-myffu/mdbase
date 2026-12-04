@@ -43,6 +43,7 @@ export type Selection = { type: 'base' | 'dashboard' | 'wiki'; id: string } | { 
 type Etat =
   | { type: 'incompatible' }
   | { type: 'chargement' }
+  | { type: 'ouverture'; nom: string }
   | { type: 'aucun' }
   | { type: 'permission'; handle: FileSystemDirectoryHandle }
   | { type: 'ouvert'; nom: string; espace: DepotEspace }
@@ -61,8 +62,15 @@ export function App() {
   }, [])
 
   async function ouvrirAvec(adaptateur: AdaptateurFichiers, nom: string) {
-    const espace = await DepotEspace.ouvrir(adaptateur, { aleatoire, planifier, aujourdhui, maintenant })
-    setEtat({ type: 'ouvert', nom, espace })
+    // Un gros dossier se lit en quelques secondes : l'esquisse de l'espace plutôt qu'un écran figé.
+    setEtat({ type: 'ouverture', nom })
+    try {
+      const espace = await DepotEspace.ouvrir(adaptateur, { aleatoire, planifier, aujourdhui, maintenant })
+      setEtat({ type: 'ouvert', nom, espace })
+    } catch (e) {
+      setEtat({ type: 'aucun' })
+      throw e
+    }
   }
   const ouvrir = (handle: FileSystemDirectoryHandle) => ouvrirAvec(new AdaptateurFsa(handle), handle.name)
   const ouvrirBureau = (chemin: string) => ouvrirAvec(new AdaptateurBureau(), nomDossier(chemin))
@@ -143,6 +151,14 @@ export function App() {
     )
   }
 
+  if (etat.type === 'chargement' || etat.type === 'ouverture')
+    return (
+      <>
+        <EsquisseEspace nom={etat.type === 'ouverture' ? etat.nom : null} />
+        {erreur && <p className="erreur">{erreur}</p>}
+      </>
+    )
+
   return (
     <main className="accueil">
       {etat.type === 'incompatible' && (
@@ -197,6 +213,30 @@ export function App() {
       )}
       {erreur && <p className="erreur">{erreur}</p>}
     </main>
+  )
+}
+
+/** Esquisse de l'espace pendant sa lecture : la barre latérale et un tableau en gris. Ne paraît qu'au-delà d'un instant. */
+function EsquisseEspace({ nom }: { nom: string | null }) {
+  return (
+    <div className="espace esquisse-espace" role="status" aria-busy="true">
+      <div className="barre-laterale">
+        <div className="tete-barre">
+          <div className="nom-espace">{nom ?? <span className="trait-esquisse esq-court" />}</div>
+        </div>
+        {[70, 55, 80, 60].map((l, i) => (
+          <span key={i} className="trait-esquisse esq-entree" style={{ width: `${l}%` }} />
+        ))}
+      </div>
+      <main className="contenu">
+        <p className="discret message-esquisse">{nom ? `Lecture de « ${nom} »…` : 'Ouverture…'}</p>
+        <span className="trait-esquisse esq-titre" />
+        <span className="trait-esquisse esq-barre" />
+        {Array.from({ length: 8 }, (_, i) => (
+          <span key={i} className="trait-esquisse esq-rangee" style={{ width: `${92 - (i % 3) * 9}%` }} />
+        ))}
+      </main>
+    </div>
   )
 }
 

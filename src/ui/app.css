@@ -1294,6 +1294,16 @@ a.bouton:hover { background: var(--survol); }
    Les animations sont à la fin du fichier. */
 button { border-radius: 8px; }
 
+/* Esquisse de l'espace pendant sa lecture (App.tsx) */
+.esquisse-espace .contenu { gap: 12px; }
+.trait-esquisse { display: block; height: 12px; border-radius: 6px; background: rgba(var(--voile), 0.07); }
+.trait-esquisse.esq-court { width: 60%; height: 14px; }
+.trait-esquisse.esq-entree { height: 14px; margin: 8px 0.5rem; }
+.trait-esquisse.esq-titre { width: 30%; height: 26px; margin-bottom: 8px; }
+.trait-esquisse.esq-barre { width: 45%; height: 18px; margin-bottom: 10px; }
+.trait-esquisse.esq-rangee { height: 16px; }
+.message-esquisse { margin: 0 0 6px; }
+
 /* Mise en page : barre latérale sur le fond, contenu en panneau surélevé */
 .espace { background: var(--fond-app); padding: 8px 8px 8px 0; box-sizing: border-box; }
 .barre-laterale { background: transparent; border-right: none; padding: 0.75rem 0.6rem; }
@@ -1870,6 +1880,9 @@ svg.chevron-details { transition: transform 150ms var(--ease-out); }
 
 /* Barre latérale : le chevron d'une section tourne quand elle se replie */
 svg.chevron-section { transition: transform 150ms var(--ease-out), opacity 150ms var(--ease-out); }
+
+/* Esquisse de l'espace : n'apparaît que si la lecture dure, pour ne pas clignoter sur un petit dossier */
+.esquisse-espace { animation: fondu 200ms var(--ease-out) 250ms both; }
 
 /* Mouvement réduit : des fondus, sans déplacement ni échelle */
 @media (prefers-reduced-motion: reduce) {
