@@ -221,6 +221,18 @@ pub fn relayer_mcp() {
 pub fn lancer() {
     let liaison = Arc::new(mcp::Liaison::default());
     tauri::Builder::default()
+        // Une seule app à la fois (premier greffon, avant tout le reste) : un deuxième lancement
+        // s'arrête aussitôt et donne la main à la fenêtre ouverte, sauf s'il vient d'un relais MCP.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if args.iter().any(|a| a == mcp::ARG_OUVERT_PAR_MCP) {
+                return;
+            }
+            if let Some(fenetre) = app.get_webview_window("main") {
+                let _ = fenetre.unminimize();
+                let _ = fenetre.show();
+                let _ = fenetre.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Espace::default())

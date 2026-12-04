@@ -138,10 +138,46 @@ fn lire_liaison() -> Option<(u16, String)> {
     Some((v["port"].as_u64()? as u16, v["jeton"].as_str()?.to_string()))
 }
 
+/// Argument passé à l'app ouverte par un relais : si elle tourne déjà, elle ne prend pas le premier plan.
+pub const ARG_OUVERT_PAR_MCP: &str = "--ouvert-par-mcp";
+const FICHIER_LANCEMENT: &str = "mcp-lancement";
+/// Après ce délai sans réponse, un lancement est tenu pour raté (app fermée pendant l'attente, plantage) : un relais peut relancer.
+const LANCEMENT_PERIME: Duration = Duration::from_secs(20);
+
+/// Plusieurs relais démarrent souvent ensemble (un terminal qui restaure ses
+/// sessions d'agents) : un seul ouvre l'app, les autres attendent qu'elle
+/// réponde. Le fichier `mcp-lancement`, créé de façon exclusive, dit qu'un
+/// lancement est en cours ; plus vieux que `LANCEMENT_PERIME`, il est repris.
+/// Renvoie vrai si ce relais doit ouvrir l'app.
+fn prendre_lancement(dossier: &Path, maintenant: std::time::SystemTime) -> bool {
+    let fichier = dossier.join(FICHIER_LANCEMENT);
+    if fs::create_dir_all(dossier).is_err() {
+        return true;
+    }
+    let creer = || fs::OpenOptions::new().write(true).create_new(true).open(&fichier).is_ok();
+    if creer() {
+        return true;
+    }
+    match fs::metadata(&fichier).and_then(|m| m.modified()) {
+        // Lancement récent par un autre relais (une date à venir, d'une horloge qui avance un peu, aussi) : on attend.
+        Ok(date) if maintenant.duration_since(date).unwrap_or(Duration::ZERO) < LANCEMENT_PERIME => false,
+        // Périmé : on le reprend ; de deux relais qui le reprennent ensemble, au pire les deux ouvrent l'app, et l'instance unique en garde une.
+        Ok(_) => fs::remove_file(&fichier).is_ok() && creer(),
+        // Disparu entre-temps (l'app vient de répondre) : on tente de le créer.
+        Err(_) => creer(),
+    }
+}
+
+/// L'app répond : le lancement est fini, un relais futur pourra relancer si elle se ferme.
+fn finir_lancement(dossier: &Path) {
+    let _ = fs::remove_file(dossier.join(FICHIER_LANCEMENT));
+}
+
 /// Ouvre l'app, détachée du client : elle reste ouverte quand Claude se ferme.
 fn ouvrir_app() {
     let Ok(exe) = std::env::current_exe() else { return };
     let mut commande = std::process::Command::new(&exe);
+    commande.arg(ARG_OUVERT_PAR_MCP);
     commande.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     #[cfg(windows)]
     {
@@ -155,27 +191,35 @@ fn ouvrir_app() {
     let _ = commande.spawn();
 }
 
+/// Ouvre l'app si aucun autre relais ne vient de le faire.
+fn ouvrir_app_une_fois() {
+    match dossier_reglages() {
+        Some(d) if !prendre_lancement(&d, std::time::SystemTime::now()) => {}
+        _ => ouvrir_app(),
+    }
+}
+
 /// Relaie un message vers l'app ; `None` quand il n'appelle pas de réponse.
-fn relayer_message(client: &reqwest::blocking::Client, message: &str, app_ouverte: &AtomicBool) -> Option<String> {
+fn relayer_message(client: &reqwest::blocking::Client, message: &str) -> Option<String> {
     let id = serde_json::from_str::<Value>(message).ok().map(|v| v["id"].clone()).filter(|id| !id.is_null());
     let debut = Instant::now();
     while debut.elapsed() < ATTENTE_APP {
-        if let Some((port, jeton)) = lire_liaison() {
-            match client.post(format!("http://127.0.0.1:{port}/mcp")).bearer_auth(&jeton).body(message.to_string()).send() {
-                Ok(r) if r.status().as_u16() == 200 => return r.text().ok(),
-                Ok(r) if r.status().as_u16() == 202 => return None,
-                // 503 : l'app s'ouvre ou n'a pas d'espace ; 401 : fichier d'une session précédente, l'app va le réécrire.
-                Ok(r) if matches!(r.status().as_u16(), 401 | 503) => {}
-                Ok(_) => break,
-                Err(e) if e.is_timeout() => break,
-                Err(_) => {
-                    if !app_ouverte.swap(true, Ordering::SeqCst) {
-                        ouvrir_app();
-                    }
+        // Sans `mcp.json`, ou un `mcp.json` dont le port ne répond plus (app fermée, plantage) : l'app n'est pas là.
+        match lire_liaison().map(|(port, jeton)| client.post(format!("http://127.0.0.1:{port}/mcp")).bearer_auth(jeton).body(message.to_string()).send()) {
+            Some(Ok(r)) => {
+                if let Some(d) = dossier_reglages() {
+                    finir_lancement(&d);
+                }
+                match r.status().as_u16() {
+                    200 => return r.text().ok(),
+                    202 => return None,
+                    // 503 : l'app s'ouvre ou n'a pas d'espace ; 401 : fichier d'une session précédente, l'app va le réécrire.
+                    401 | 503 => {}
+                    _ => break,
                 }
             }
-        } else if !app_ouverte.swap(true, Ordering::SeqCst) {
-            ouvrir_app();
+            Some(Err(e)) if e.is_timeout() => break,
+            Some(Err(_)) | None => ouvrir_app_une_fois(),
         }
         thread::sleep(Duration::from_millis(400));
     }
@@ -190,7 +234,6 @@ fn relayer_message(client: &reqwest::blocking::Client, message: &str, app_ouvert
 pub fn relayer() {
     let client = reqwest::blocking::Client::builder().no_proxy().timeout(ATTENTE_REPONSE + Duration::from_secs(10)).build().expect("client local");
     let client = Arc::new(client);
-    let app_ouverte = Arc::new(AtomicBool::new(false));
     let sortie = Arc::new(Mutex::new(std::io::stdout()));
     let mut fils = Vec::new();
     for ligne in std::io::stdin().lock().lines() {
@@ -198,9 +241,9 @@ pub fn relayer() {
         if ligne.trim().is_empty() {
             continue;
         }
-        let (client, app_ouverte, sortie) = (client.clone(), app_ouverte.clone(), sortie.clone());
+        let (client, sortie) = (client.clone(), sortie.clone());
         fils.push(thread::spawn(move || {
-            if let Some(reponse) = relayer_message(&client, &ligne, &app_ouverte) {
+            if let Some(reponse) = relayer_message(&client, &ligne) {
                 let mut s = sortie.lock().unwrap();
                 let _ = writeln!(s, "{}", reponse.replace('\n', " "));
                 let _ = s.flush();
@@ -288,6 +331,35 @@ mod tests {
         assert_eq!(v["mcpServers"]["mdbase"]["command"], "C:/Apps/mdbase.exe");
         assert!(fusionner_config(None, exe).unwrap().contains("mdbase"));
         assert!(fusionner_config(Some("{ pas du json"), exe).is_err());
+    }
+
+    #[test]
+    fn un_seul_relais_ouvre_l_app() {
+        let dossier = tempfile::tempdir().unwrap();
+        let maintenant = std::time::SystemTime::now();
+        assert!(prendre_lancement(dossier.path(), maintenant));
+        // Les relais suivants attendent l'app déjà lancée.
+        assert!(!prendre_lancement(dossier.path(), maintenant));
+        assert!(!prendre_lancement(dossier.path(), maintenant + Duration::from_secs(5)));
+        // L'app n'a pas répondu à temps (fermée pendant l'attente) : un relais relance.
+        assert!(prendre_lancement(dossier.path(), maintenant + LANCEMENT_PERIME + Duration::from_secs(1)));
+        // L'app répond : le prochain relais qui la trouve fermée la relance aussitôt.
+        finir_lancement(dossier.path());
+        assert!(prendre_lancement(dossier.path(), maintenant));
+    }
+
+    #[test]
+    fn relais_lances_ensemble() {
+        let dossier = tempfile::tempdir().unwrap();
+        let maintenant = std::time::SystemTime::now();
+        let fils: Vec<_> = (0..8)
+            .map(|_| {
+                let d = dossier.path().to_path_buf();
+                thread::spawn(move || prendre_lancement(&d, maintenant))
+            })
+            .collect();
+        let ouvrent = fils.into_iter().map(|f| f.join().unwrap()).filter(|&o| o).count();
+        assert_eq!(ouvrent, 1);
     }
 
     #[test]
