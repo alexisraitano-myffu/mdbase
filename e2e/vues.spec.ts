@@ -361,6 +361,19 @@ test.describe('vues temporelles', () => {
     await page.clock.setFixedTime(new Date('2026-09-25T10:00:00'))
   })
 
+  test('timeline : une barre commencée hors de l’écran garde son titre entier, contre la colonne des titres', async ({ espace, page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await espace.base('Tâches')
+    await page.locator('.onglet', { hasText: 'Planning' }).click()
+    const barre = page.locator('.tl-barre', { hasText: 'Entretiens' })
+    const colonne = (await page.locator('.tl-coin').boundingBox())!
+    // La barre commence sous la colonne des titres…
+    await expect.poll(async () => (await barre.boundingBox())!.x).toBeLessThan(colonne.x + colonne.width)
+    // … mais son titre s'arrête contre elle, lisible en entier.
+    const titre = (await barre.locator('.titre-evt').boundingBox())!
+    expect(titre.x).toBeGreaterThanOrEqual(colonne.x + colonne.width)
+  })
+
   test('timeline : glisser une barre d’une semaine décale début et échéance', async ({ espace, page }) => {
     await espace.base('Tâches')
     await page.locator('.onglet', { hasText: 'Planning' }).click()
