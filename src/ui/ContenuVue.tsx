@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { LigneChargee } from '../core/base'
 import type { DepotBase } from '../core/depot-base'
 import type { DepotEspace } from '../core/depot-espace'
@@ -9,6 +9,7 @@ import { Calendrier } from './Calendrier'
 import { Collection } from './Collection'
 import { useEspace } from './contexte-espace'
 import { Kanban } from './Kanban'
+import { useConsultation } from './mode'
 import { PlanCharge } from './PlanCharge'
 import { Tableau } from './Tableau'
 import { Timeline } from './Timeline'
@@ -68,10 +69,57 @@ type Props = {
   appliquee: VueAppliquee
   /** Ouvre la page d'une ligne : de cette base, ou d'une autre (niveaux dépliés de la timeline). */
   ouvrir: (base: string, id: string) => void
+  /** Bloc de dashboard : un état vide en quelques mots. */
+  compact?: boolean
 }
 
 /** Le contenu d'une vue selon son type : tableau, kanban, collection, calendrier, timeline ou plan de charge (spec §7, §21). */
-export function ContenuVue({ espace, base, depot, vue, modifierVue, appliquee, ouvrir }: Props) {
+export function ContenuVue(p: Props) {
+  const { depot, vue, appliquee } = p
+  // Tableau, kanban, collection : vides, ils ne disent rien ; le calendrier, la timeline et le plan de charge gardent leur grille.
+  const vide = appliquee.lignesVue.length === 0 && (vue.type === 'tableau' || vue.type === 'kanban' || vue.type === 'collection')
+  return (
+    <>
+      {vide && <EtatVide base={p.base} depot={depot} vue={vue} modifierVue={p.modifierVue} compact={p.compact} />}
+      <ContenuSelonType {...p} />
+    </>
+  )
+}
+
+/** Vue sans ligne : ce qui se passe et quoi faire (spec §7). */
+function EtatVide({ base, depot, vue, modifierVue, compact }: { base: string; depot: DepotBase; vue: Vue; modifierVue: (m: ModificationVue) => void; compact?: boolean }) {
+  const lecture = useConsultation()
+  const total = useLignes(depot).length
+  let message: ReactNode
+  if (total > 0)
+    message = (
+      <>
+        {compact ? 'Aucune ligne ne passe' : total === 1 ? 'La seule ligne de la base ne passe pas' : `Aucune des ${total} lignes de la base ne passe`} les filtres de cette vue.
+        {vue.filtresRapides.length > 0 && (
+          <button className="discret" onClick={() => modifierVue({ filtresRapides: [] })}>
+            Effacer les filtres rapides
+          </button>
+        )}
+      </>
+    )
+  else if (compact) message = 'Aucune ligne pour l’instant.'
+  else if (depot.schema.source) message = 'Aucune ligne pour l’instant : elles arrivent avec la prochaine synchronisation.'
+  else if (lecture) message = 'Cette base n’a encore aucune ligne.'
+  else
+    message = (
+      <>
+        Aucune ligne pour l’instant. « Nouvelle ligne » crée la première, « Exporter » puis « Importer des lignes (CSV) » les reprend d’un tableur, et
+        tout fichier .md déposé dans le dossier « {base} » devient une ligne.
+      </>
+    )
+  return (
+    <p className={`etat-vide ${compact ? 'compact' : ''}`} role="note">
+      {message}
+    </p>
+  )
+}
+
+function ContenuSelonType({ espace, base, depot, vue, modifierVue, appliquee, ouvrir }: Props) {
   const communs = { espace, base, depot, lignesVue: appliquee.lignesVue, valeursCreation: appliquee.valeursCreation, retenir: appliquee.retenir, ouvrir: (l: LigneChargee) => ouvrir(base, l.id) }
   switch (vue.type) {
     case 'tableau':

@@ -1294,6 +1294,11 @@ a.bouton:hover { background: var(--survol); }
    Les animations sont à la fin du fichier. */
 button { border-radius: 8px; }
 
+/* Vue sans ligne (ContenuVue.tsx) : ce qui se passe et quoi faire */
+.etat-vide { margin: 0.75rem 0; padding: 0.6rem 0.85rem; border-radius: 8px; background: var(--fond-doux); color: var(--discret); max-width: 46rem; line-height: 1.5; }
+.etat-vide button { margin-left: 0.5rem; }
+.etat-vide.compact { margin: 0.25rem 0; padding: 0.4rem 0.6rem; font-size: 13px; }
+
 /* Esquisse de l'espace pendant sa lecture (App.tsx) */
 .esquisse-espace .contenu { gap: 12px; }
 .trait-esquisse { display: block; height: 12px; border-radius: 6px; background: rgba(var(--voile), 0.07); }

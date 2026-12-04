@@ -386,6 +386,7 @@ function BlocVue({ espace, idDashboard, place, bloc, part, glisse, idsPropres, r
             modifierVue={modifierVue}
             appliquee={appliquee}
             ouvrir={ouvrir}
+            compact
           />
         </DonneesDe>
       </div>

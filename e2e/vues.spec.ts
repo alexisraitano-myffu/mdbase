@@ -960,3 +960,27 @@ test('options d’affichage : pleine largeur, taille et police des pages, densit
   expect(JSON.parse((await page.evaluate(() => localStorage.getItem('mdbase.affichage')))!)).toEqual({ theme: 'systeme', pleineLargeur: true, taille: 'grande', police: 'serif', densite: 'compacte' })
   expect(await espace.lire('_wiki/notes--wnote001.md')).toContain('titre: Notes\n---\nUn texte')
 })
+
+test('vue vide : une base sans ligne dit comment créer la première, une vue filtrée dit pourquoi elle est vide', async ({ page, espace }) => {
+  await espace.ecrire('notes/_schema.yaml', 'version: 1\nid: notes\nnom: Notes\nchamp_titre: titre\ncolonnes:\n  - { cle: titre, nom: Titre, type: text }\n')
+  await espace.ecrire('clients/_vues/vide.yaml', 'id: vide\nnom: Vide\ntype: tableau\nfiltres_rapides:\n  - { colonne: secteur, operateur: parmi, valeur: [ Agriculture ] }\n')
+  await espace.retourSurOnglet()
+
+  await espace.base('Notes')
+  const vide = page.locator('.etat-vide')
+  await expect(vide).toContainText('Aucune ligne pour l’instant')
+  await expect(vide).toContainText('« notes »')
+  await page.getByRole('button', { name: /Nouvelle ligne/ }).first().click()
+  await expect(page.locator('.rangee input:focus')).toBeVisible()
+  await page.keyboard.type('Première')
+  await page.keyboard.press('Enter')
+  await expect(espace.rangee('Première')).toBeVisible()
+  await expect(vide).toHaveCount(0)
+
+  await espace.base('Clients')
+  await page.locator('.onglets-vues, .onglets').getByText('Vide', { exact: true }).click()
+  await expect(vide).toContainText(/Aucune des \d+ lignes de la base ne passe les filtres de cette vue/)
+  await vide.getByRole('button', { name: 'Effacer les filtres rapides' }).click()
+  await expect(vide).toHaveCount(0)
+  await expect.poll(() => espace.lire('clients/_vues/vide.yaml')).not.toContain('Agriculture')
+})
