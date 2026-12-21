@@ -100,6 +100,24 @@ jobs:
             echo "APPLE_API_KEY=$APPLE_API_KEY"
             echo "APPLE_API_KEY_PATH=$cle"
           } >> "$GITHUB_ENV"
+      # Un certificat Developer ID récent est émis par l'autorité intermédiaire G2,
+      # absente des machines de GitHub : sans elle, la chaîne ne se vérifie pas et
+      # Tauri ne trouve aucune identité valide (« failed to resolve signing identity »).
+      # L'étape vérifie aussi le certificat dans un trousseau d'essai : le log dit
+      # « 1 valid identities found », ou pourquoi il est refusé.
+      - name: Certificat intermédiaire et vérification
+        if: env.SIGNE == 'true'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/DeveloperIDG2CA.cer" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          sudo security add-certificates -k /Library/Keychains/System.keychain "$RUNNER_TEMP/DeveloperIDG2CA.cer" || true
+          essai="$RUNNER_TEMP/essai.keychain-db"
+          security create-keychain -p essai "$essai"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificat.p12"
+          security import "$RUNNER_TEMP/certificat.p12" -k "$essai" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificat.p12"
+          security find-identity -p codesigning "$essai"
+          security find-identity -v -p codesigning "$essai" | grep -q "1 valid identities found"
+          security delete-keychain "$essai"
       - run: npx tauri build --target universal-apple-darwin --bundles app,dmg
       # Tauri notarise l'app, pas l'image disque : on la notarise aussi, pour qu'un
       # dmg téléchargé s'ouvre sans alerte de Gatekeeper.
