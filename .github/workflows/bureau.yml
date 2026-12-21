@@ -1,6 +1,16 @@
-# App de bureau (spec §17) : installeur Windows (NSIS, sans droits administrateur),
-# non signé pour l'instant. À la demande, quand le code natif change, et en
+# App de bureau (spec §17) : installeur Windows (NSIS, sans droits administrateur,
+# non signé pour l'instant) et app Mac (universelle Apple Silicon + Intel, signée
+# Developer ID et notarisée). À la demande, quand le code natif change, et en
 # release publique sur un tag bureau-v<version>.
+#
+# Secrets du dépôt pour le Mac (sans eux, l'app Mac est construite sans signature,
+# et un tag de release échoue) :
+#   APPLE_CERTIFICATE           certificat « Developer ID Application » exporté en .p12, en base64
+#   APPLE_CERTIFICATE_PASSWORD  mot de passe de ce .p12
+#   APPLE_SIGNING_IDENTITY      nom du certificat (« Developer ID Application: … (ÉQUIPE) »)
+#   APPLE_API_ISSUER            App Store Connect › Clés : Issuer ID
+#   APPLE_API_KEY               App Store Connect › Clés : Key ID
+#   APPLE_API_KEY_P8            contenu du fichier AuthKey_<Key ID>.p8
 name: App de bureau
 
 on:
@@ -34,7 +44,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: mdbase-windows
-          path: src-tauri/target/release/bundle/nsis/*.exe
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
       # Version portable : l'exécutable seul, sans installation (WebView2 est déjà dans Windows 10 et 11).
       - uses: actions/upload-artifact@v4
@@ -42,16 +52,88 @@ jobs:
           name: mdbase-windows-portable
           path: src-tauri/target/release/mdbase.exe
           if-no-files-found: error
-      # Release : noms de fichiers fixes, pour un lien stable vers la dernière version (releases/latest/download/…).
+
+  macos:
+    runs-on: macos-latest
+    env:
+      SIGNE: ${{ secrets.APPLE_CERTIFICATE != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Une release Mac est toujours signée
+        if: startsWith(github.ref, 'refs/tags/bureau-v') && env.SIGNE != 'true'
+        run: |
+          echo "Secrets Apple absents : pas de release Mac non signée."
+          exit 1
+      # Tauri importe le certificat dans un trousseau temporaire, signe, notarise
+      # l'app et l'agrafe. Les variables ne sont posées que si les secrets existent :
+      # vides, elles feraient échouer la signature au lieu de la sauter.
+      - name: Signature et notarisation
+        if: env.SIGNE == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          cle="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
+          printf '%s' "$APPLE_API_KEY_P8" > "$cle"
+          # Une ligne par variable : le base64 du .p12 perd ses retours à la ligne.
+          {
+            echo "APPLE_CERTIFICATE=$(printf '%s' "$APPLE_CERTIFICATE" | tr -d '\r\n ')"
+            echo "APPLE_CERTIFICATE_PASSWORD=$APPLE_CERTIFICATE_PASSWORD"
+            echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY"
+            echo "APPLE_API_ISSUER=$APPLE_API_ISSUER"
+            echo "APPLE_API_KEY=$APPLE_API_KEY"
+            echo "APPLE_API_KEY_PATH=$cle"
+          } >> "$GITHUB_ENV"
+      - run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+      # Tauri notarise l'app, pas l'image disque : on la notarise aussi, pour qu'un
+      # dmg téléchargé s'ouvre sans alerte de Gatekeeper.
+      - name: Notariser le dmg
+        if: env.SIGNE == 'true'
+        run: |
+          dmg=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          xcrun notarytool submit "$dmg" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait
+          xcrun stapler staple "$dmg"
+          spctl -a -vv -t open --context context:primary-signature "$dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mdbase-mac
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+  # Release : noms de fichiers fixes, pour un lien stable vers la dernière version (releases/latest/download/…).
+  release:
+    if: startsWith(github.ref, 'refs/tags/bureau-v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: paquets
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/bureau-v')
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="${GITHUB_REF_NAME#bureau-v}"
           test "$v" = "$(node -p "require('./package.json').version")" || { echo "Le tag $GITHUB_REF_NAME ne correspond pas à package.json"; exit 1; }
-          cp src-tauri/target/release/bundle/nsis/*-setup.exe mdbase-windows-installeur.exe
-          cp src-tauri/target/release/mdbase.exe mdbase-windows-portable.exe
-          gh release create "$GITHUB_REF_NAME" mdbase-windows-installeur.exe mdbase-windows-portable.exe \
-            --title "mdbase $v, app de bureau Windows" --notes-file .github/release-bureau.md
+          cp paquets/mdbase-windows/*-setup.exe mdbase-windows-installeur.exe
+          cp paquets/mdbase-windows-portable/mdbase.exe mdbase-windows-portable.exe
+          cp paquets/mdbase-mac/*.dmg mdbase-mac.dmg
+          gh release create "$GITHUB_REF_NAME" mdbase-windows-installeur.exe mdbase-windows-portable.exe mdbase-mac.dmg \
+            --title "mdbase $v, app de bureau Windows et Mac" --notes-file .github/release-bureau.md

@@ -97,7 +97,7 @@ src/
 src-tauri/       app de bureau Tauri 2 (Rust) : fichiers.rs (accès au dossier, chemins bornés à la racine, testé par cargo test),
                  lib.rs (commandes, dossier retenu, surveillance notify), echos.rs (écritures de l'app ignorées par la surveillance),
                  jira.rs (transport Jira et identifiants dans le gestionnaire du système, le token ne revient jamais à la page),
-                 mcp.rs (§17 : écoute locale à jeton vers la page, relais `mdbase --mcp` qui ouvre l'app, connexion à Claude Desktop). Installeur Windows par .github/workflows/bureau.yml
+                 mcp.rs (§17 : écoute locale à jeton vers la page, relais `mdbase --mcp` qui ouvre l'app, connexion à Claude Desktop). Installeur Windows et app Mac (universelle, signée et notarisée, secrets Apple listés en tête du fichier) par .github/workflows/bureau.yml
 ```
 
 - **Le cœur n'importe ni React, ni le DOM, ni Node** (spec §12). Deux protections, à ne jamais contourner :
