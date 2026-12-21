@@ -152,7 +152,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - Une icône et une couleur par base (« Icône et couleur… » dans le menu ⋯ de la base, clés `icone` et `couleur` de `_schema.yaml`) : une pastille devant son nom dans la barre latérale et dans son titre. Sans réglage, la pastille montre l'initiale de la base, en gris. Les bases de la démo en ont une.
 - Ouverture d'un espace : pendant la lecture du dossier, une esquisse de l'espace et « Lecture de « nom »… » remplacent l'écran blanc. L'esquisse n'apparaît qu'au-delà d'un quart de seconde.
 - Vue vide : un tableau, un kanban ou une collection sans ligne dit pourquoi et quoi faire. Pour une base vide, le message propose « Nouvelle ligne », l'import CSV ou un fichier .md déposé dans le dossier. Quand des filtres écartent toutes les lignes, il dit combien de lignes la base contient et propose « Effacer les filtres rapides ». Dans un bloc de dashboard, le message tient en quelques mots.
-- App de bureau pour Mac : `mdbase-mac.dmg` dans la release, une seule app pour les Mac Apple Silicon et Intel, signée et notarisée par Apple (elle s'ouvre sans avertissement). Barre de menus en français.
+- App de bureau pour Mac : `mdbase-mac.dmg` dans la release (1.15.0), une seule app pour les Mac Apple Silicon et Intel, signée et notarisée par Apple : elle s'ouvre sans avertissement. Mêmes possibilités que sur Windows : dossier rouvert au lancement, changements faits ailleurs vus aussitôt, Jira (connexion gardée dans le trousseau du Mac) et Claude (MCP). Barre de menus et fenêtre de choix du dossier en français.
 
 ### Changed
 - Une base Jira neuve écrit ses colonnes une par ligne dans `_schema.yaml` (elles étaient toutes sur une seule ligne).
