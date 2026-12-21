@@ -113,6 +113,10 @@ jobs:
           essai="$RUNNER_TEMP/essai.keychain-db"
           security create-keychain -p essai "$essai"
           printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificat.p12"
+          # Ce que contient le .p12 : il faut un certificat ET sa clé privée (un export
+          # de la clé seule, ou du certificat seul, ne donne aucune identité).
+          echo "Certificats dans le .p12 : $(openssl pkcs12 -in "$RUNNER_TEMP/certificat.p12" -passin env:APPLE_CERTIFICATE_PASSWORD -nokeys 2>/dev/null | grep -c 'BEGIN CERTIFICATE')"
+          echo "Clés privées dans le .p12 : $(openssl pkcs12 -in "$RUNNER_TEMP/certificat.p12" -passin env:APPLE_CERTIFICATE_PASSWORD -nocerts -nodes 2>/dev/null | grep -c 'BEGIN PRIVATE KEY')"
           security import "$RUNNER_TEMP/certificat.p12" -k "$essai" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
           rm "$RUNNER_TEMP/certificat.p12"
           security find-identity -p codesigning "$essai"
