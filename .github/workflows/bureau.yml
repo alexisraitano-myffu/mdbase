@@ -89,22 +89,24 @@ jobs:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
-          cle="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
+          cle="$RUNNER_TEMP/AuthKey_$(printf '%s' "$APPLE_API_KEY" | tr -d '[:space:]').p8"
           printf '%s' "$APPLE_API_KEY_P8" > "$cle"
           # Une ligne par variable : le base64 du .p12 perd ses retours à la ligne.
           {
             echo "APPLE_CERTIFICATE=$(printf '%s' "$APPLE_CERTIFICATE" | tr -d '\r\n ')"
             echo "APPLE_CERTIFICATE_PASSWORD=$APPLE_CERTIFICATE_PASSWORD"
             echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY"
-            echo "APPLE_API_ISSUER=$APPLE_API_ISSUER"
-            echo "APPLE_API_KEY=$APPLE_API_KEY"
+            # Un espace ou un retour à la ligne collé avec l'identifiant le ferait refuser.
+            echo "APPLE_API_ISSUER=$(printf '%s' "$APPLE_API_ISSUER" | tr -d '[:space:]')"
+            echo "APPLE_API_KEY=$(printf '%s' "$APPLE_API_KEY" | tr -d '[:space:]')"
             echo "APPLE_API_KEY_PATH=$cle"
           } >> "$GITHUB_ENV"
       # Un certificat Developer ID récent est émis par l'autorité intermédiaire G2,
       # absente des machines de GitHub : sans elle, la chaîne ne se vérifie pas et
       # Tauri ne trouve aucune identité valide (« failed to resolve signing identity »).
       # L'étape vérifie aussi le certificat dans un trousseau d'essai : le log dit
-      # « 1 valid identities found », ou pourquoi il est refusé.
+      # « 1 valid identities found ». « 0 identities found » : le .p12 n'a pas la
+      # paire certificat + clé privée (exporter les deux lignes ensemble).
       - name: Certificat intermédiaire et vérification
         if: env.SIGNE == 'true'
         run: |
@@ -113,10 +115,6 @@ jobs:
           essai="$RUNNER_TEMP/essai.keychain-db"
           security create-keychain -p essai "$essai"
           printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificat.p12"
-          # Ce que contient le .p12 : il faut un certificat ET sa clé privée (un export
-          # de la clé seule, ou du certificat seul, ne donne aucune identité).
-          echo "Certificats dans le .p12 : $(openssl pkcs12 -in "$RUNNER_TEMP/certificat.p12" -passin env:APPLE_CERTIFICATE_PASSWORD -nokeys 2>/dev/null | grep -c 'BEGIN CERTIFICATE')"
-          echo "Clés privées dans le .p12 : $(openssl pkcs12 -in "$RUNNER_TEMP/certificat.p12" -passin env:APPLE_CERTIFICATE_PASSWORD -nocerts -nodes 2>/dev/null | grep -c 'BEGIN PRIVATE KEY')"
           security import "$RUNNER_TEMP/certificat.p12" -k "$essai" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
           rm "$RUNNER_TEMP/certificat.p12"
           security find-identity -p codesigning "$essai"
