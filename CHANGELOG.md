@@ -152,6 +152,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - Une icône et une couleur par base (« Icône et couleur… » dans le menu ⋯ de la base, clés `icone` et `couleur` de `_schema.yaml`) : une pastille devant son nom dans la barre latérale et dans son titre. Sans réglage, la pastille montre l'initiale de la base, en gris. Les bases de la démo en ont une.
 - Ouverture d'un espace : pendant la lecture du dossier, une esquisse de l'espace et « Lecture de « nom »… » remplacent l'écran blanc. L'esquisse n'apparaît qu'au-delà d'un quart de seconde.
 - Vue vide : un tableau, un kanban ou une collection sans ligne dit pourquoi et quoi faire. Pour une base vide, le message propose « Nouvelle ligne », l'import CSV ou un fichier .md déposé dans le dossier. Quand des filtres écartent toutes les lignes, il dit combien de lignes la base contient et propose « Effacer les filtres rapides ». Dans un bloc de dashboard, le message tient en quelques mots.
+- App de bureau pour Mac : `mdbase-mac.dmg` dans la release, une seule app pour les Mac Apple Silicon et Intel, signée et notarisée par Apple (elle s'ouvre sans avertissement). Barre de menus en français.
 
 ### Changed
 - Une base Jira neuve écrit ses colonnes une par ligne dans `_schema.yaml` (elles étaient toutes sur une seule ligne).
@@ -206,6 +207,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - Page d'une ligne : les champs saisis viennent d'abord, puis les champs calculés sous un filet « Calculé ». Le bouton de mise en page a une icône.
 - Recherche globale : l'extrait d'une page se lit sans marques Markdown (titres, listes, liens, gras).
 - App de bureau et MCP : quand plusieurs clients MCP démarrent en même temps, ils partagent une seule app au lieu d'en ouvrir plusieurs ; un relais relance l'app si elle a été fermée pendant l'attente.
+- Raccourcis affichés selon la machine : ⌘B, ⌘E, ⌘K sur Mac, Ctrl+B, Ctrl+E, Ctrl+K ailleurs (infobulles, barre latérale, menu de mise en forme).
+- Pas de correction automatique dans les champs d'une ligne (recherche, cases du tableau, noms…) : sur Mac, elle pouvait changer un nom ou un code sans prévenir. Le corps des pages la garde.
 
 ### Fixed
 - Timeline : une barre qui commence hors de l'écran gardait son titre coupé ; il reste maintenant entier et visible.
