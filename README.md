@@ -8,9 +8,11 @@ Tableaux, kanban, calendrier, timeline, relations entre bases, rollups, formules
 
 **[Essayer dans le navigateur](https://alexisraitano-myffu.github.io/mdbase/)** : clique sur « Essayer avec la démo », rien à installer ni à choisir (Chrome ou Edge). La démo vit dans le stockage du navigateur ; « Ouvrir un dossier » sert à tes vraies données, un dossier de ton disque.
 
+**Ou l'app de bureau**, qui marche sans Chrome (Safari seul suffit sur Mac) : [Mac](https://github.com/alexisraitano-myffu/mdbase/releases/latest/download/mdbase-mac.dmg) (Apple Silicon et Intel), [Windows](https://github.com/alexisraitano-myffu/mdbase/releases/latest/download/mdbase-windows-installeur.exe) (installeur, sans droits administrateur). Elle rouvre ton dossier au lancement et voit aussitôt ce qui change ailleurs.
+
 ![Tableau d'une base](docs/captures/tableau.png)
 
-> *English summary.* Notion-like relational databases whose only storage is a folder of Markdown + YAML files. A static web app (Chrome / Edge, File System Access API): no account, no server, nothing leaves your machine. The interface is in French for now. MIT licensed.
+> *English summary.* Notion-like relational databases whose only storage is a folder of Markdown + YAML files. A static web app (Chrome / Edge, File System Access API), or a desktop app for Mac and Windows: no account, no server, nothing leaves your machine. The interface is in French for now. MIT licensed.
 
 ## Ce que ça fait
 
