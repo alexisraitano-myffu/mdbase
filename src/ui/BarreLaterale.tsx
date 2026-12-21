@@ -12,6 +12,7 @@ import { ChoixApparence, PastilleBase, type Apparence } from './apparence-base'
 import { FenetreBaseJira } from './Jira'
 import { BasculeBarre, useConsultation } from './mode'
 import type { ModulesActifs } from './modules'
+import { raccourci } from './clavier'
 
 type Props = {
   espace: DepotEspace
@@ -181,14 +182,14 @@ export function BarreLaterale({ espace, etat, nomEspace, selection, choisir, cho
       <button className="discret bouton-recherche" onClick={chercher}>
         <Icone de={Search} />
         Rechercher
-        <kbd className="discret">{/Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl+K'}</kbd>
+        <kbd className="discret">{raccourci('K')}</kbd>
       </button>
       {!lecture && assistantActif && (
         <button className="discret bouton-recherche" onClick={assistant}>
           <Icone de={Sparkles} />
           Assistant IA
           {indicateurIA}
-          <kbd className="discret">{/Mac/.test(navigator.platform) ? '⌘J' : 'Ctrl+J'}</kbd>
+          <kbd className="discret">{raccourci('J')}</kbd>
         </button>
       )}
       {modules.taches && (

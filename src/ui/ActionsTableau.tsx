@@ -8,6 +8,7 @@ import { Icone } from './icones'
 import { BookOpen, Copy, CopyPlus, Trash2, X } from 'lucide-react'
 import { useModules } from './modules'
 import { FenetreVersWiki } from './VersWiki'
+import { raccourci } from './clavier'
 
 // Actions du tableau sur plusieurs lignes ou cellules (spec §7, « plusieurs lignes à la fois »).
 
@@ -136,7 +137,7 @@ export function FenetreRemplacement(p: {
             {pluriel(r.ignorees, 'valeur ignorée', 'valeurs ignorées')} : colonne calculée, hors du tableau ou texte illisible pour sa colonne.
           </p>
         )}
-        {!rien && <p className="discret">Ctrl+Z (⌘Z) pour revenir en arrière.</p>}
+        {!rien && <p className="discret">{raccourci('Z')} pour revenir en arrière.</p>}
         <div className="boutons">
           <button className="discret" onClick={p.fermer}>
             Annuler

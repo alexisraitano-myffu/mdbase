@@ -23,7 +23,7 @@ import { RechercheGlobale } from './RechercheGlobale'
 import { FenetreReglagesIA, IndicateurIA, PanneauAssistant } from './Assistant'
 import { SessionAssistant } from './sessionAssistant'
 import { enregistrerReglages, lireReglages, type ReglagesIA } from '../adapters/ia/reglages'
-import { estChampDeSaisie } from './clavier'
+import { estChampDeSaisie, sansCorrectionAutomatique } from './clavier'
 import { BasculeBarre, BasculeMode, BasculePleinEcran, ContexteMode, useBarreReduite, useModeMemorise, usePleinEcran } from './mode'
 import { AideRaccourcis } from './Raccourcis'
 import { ToutesLesTaches } from './Taches'
@@ -57,6 +57,7 @@ export function App() {
   )
   const [erreur, setErreur] = useState<string | null>(null)
   const [avecDemo, setAvecDemo] = useState(false)
+  useEffect(() => sansCorrectionAutomatique(document), [])
   useEffect(() => {
     void demoExiste().then(setAvecDemo)
   }, [])

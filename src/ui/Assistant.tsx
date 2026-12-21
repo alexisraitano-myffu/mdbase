@@ -34,12 +34,12 @@ import { Flottant } from './flottant'
 import { ContenuMarkdown } from './Markdown'
 import { texteMention, type Demande, type Resultat, type SessionAssistant } from './sessionAssistant'
 import { useLargeurPanneau } from './useLargeurPanneau'
+import { raccourci } from './clavier'
 
 // Assistant IA (spec §12, « Module IA ») : désactivé par défaut, activé après
 // un avertissement ; une conversation, dans un panneau à droite, où chaque
 // modification proposée est montrée avant d'être appliquée.
 
-const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
 
 /** Services préréglés : un clic remplit l'adresse. Aucun n'est imposé (spec §12). */
 /**
@@ -351,7 +351,7 @@ export function PanneauAssistant(p: {
         <button className="discret bascule-mode" onClick={p.reglerIA} title="Réglages de l’assistant" aria-label="Réglages de l’assistant">
           <Icone de={Settings} taille={16} />
         </button>
-        <button className="discret bascule-mode" onClick={p.fermer} title={`Fermer (${MAC ? '⌘' : 'Ctrl+'}J) : une demande en cours continue`} aria-label="Fermer l’assistant">
+        <button className="discret bascule-mode" onClick={p.fermer} title={`Fermer (${raccourci('J')}) : une demande en cours continue`} aria-label="Fermer l’assistant">
           <Icone de={X} taille={17} />
         </button>
       </header>

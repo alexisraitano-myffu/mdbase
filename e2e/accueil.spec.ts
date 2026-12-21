@@ -160,3 +160,35 @@ test('pendant la lecture du dossier, une esquisse de l’espace et son nom, pas 
   await expect(page.locator('.nom-espace')).toHaveText('Espace de démo')
   await expect(esquisse).toHaveCount(0)
 })
+
+for (const [plateforme, touche] of [['MacIntel', '⌘'], ['Win32', 'Ctrl+']] as const) {
+  test(`raccourcis affichés avec ${touche} sur ${plateforme}`, async ({ page }) => {
+    await page.addInitScript((p) => Object.defineProperty(navigator, 'platform', { get: () => p }), plateforme)
+    await page.goto('./')
+    await page.getByRole('button', { name: 'Essayer avec la démo' }).click()
+    await expect(page.getByRole('button', { name: `Réduire la barre latérale (${touche}B)` })).toBeVisible()
+    await expect(page.getByRole('button', { name: `Passer en consultation (${touche}E)` })).toBeVisible()
+    await expect(page.locator('.bouton-recherche kbd').first()).toHaveText(`${touche}K`)
+  })
+}
+
+test('pas de correction automatique dans les champs d’une ligne, gardée pour le corps des pages', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Essayer avec la démo' }).click()
+  await page.getByRole('button', { name: /^Rechercher/ }).click()
+  const recherche = page.getByPlaceholder('Chercher dans tout l’espace…')
+  await expect(recherche).toBeFocused()
+  await expect(recherche).toHaveAttribute('autocorrect', 'off')
+  await expect(recherche).toHaveJSProperty('spellcheck', false)
+  await page.keyboard.press('Escape')
+
+  // Une case du tableau, en édition.
+  await page.locator('.entree-base', { hasText: 'Projets' }).click()
+  await page.locator('.rangee', { hasText: 'Site vitrine' }).getByText('Site vitrine').dblclick()
+  const caseTitre = page.locator('.rangee input:focus')
+  await expect(caseTitre).toHaveAttribute('autocorrect', 'off')
+  await page.keyboard.press('Escape')
+
+  // Le corps d'une page n'est pas un champ d'une ligne : rien n'y est posé.
+  await expect(page.locator('textarea[autocorrect="off"], [contenteditable][autocorrect="off"]')).toHaveCount(0)
+})

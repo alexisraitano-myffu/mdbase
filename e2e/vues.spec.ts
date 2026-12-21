@@ -746,7 +746,7 @@ test.describe('dashboards et recherche', () => {
 
   test('consultation : lecture seule, seuls les onglets et les filtres rapides restent ; Ctrl+E revient en édition', async ({ espace, page }) => {
     await espace.base('Projets')
-    await page.getByRole('button', { name: 'Passer en consultation (Ctrl+E)' }).click()
+    await page.getByRole('button', { name: /^Passer en consultation/ }).click()
     expect(await page.evaluate(() => localStorage.getItem('mdbase.mode'))).toBe('consultation')
 
     // Plus d'outils : ni Filtrer, ni nouvelle ligne, ni vue, ni colonne, ni assistant.
@@ -779,7 +779,7 @@ test.describe('dashboards et recherche', () => {
     await expect(page.locator('.ajout-bloc, .deplacer-rangee, .poignee-hauteur, .poignee-glisse, .poignee-largeur')).toHaveCount(0)
 
     await page.locator('body').press('Control+e')
-    await expect(page.getByRole('button', { name: 'Passer en consultation (Ctrl+E)' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Passer en consultation/ })).toBeVisible()
     await expect(page.locator('.ajout-bloc').first()).toBeVisible()
     expect(await page.evaluate(() => localStorage.getItem('mdbase.mode'))).toBe('edition')
   })

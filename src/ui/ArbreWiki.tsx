@@ -8,6 +8,7 @@ import { BasculeSection, BoutonMenuEntree, ChampEnLigne } from './BarreLaterale'
 import { Flottant } from './flottant'
 import { Icone } from './icones'
 import { useConsultation } from './mode'
+import { raccourci } from './clavier'
 
 // Arbre du wiki dans la barre latérale (spec §22) : les pages à plat de
 // `_wiki/`, rangées par leur clé `parent`. Une page qui a des sous-pages sert de
@@ -292,7 +293,7 @@ function EntreePage(p: {
                 {menu.sousPages > 0
                   ? `La page part avec ${menu.sousPages > 1 ? `ses ${menu.sousPages} sous-pages` : 'sa sous-page'}.`
                   : 'Le fichier de la page est supprimé.'}{' '}
-                Ctrl+Z la remet.
+                {raccourci('Z')} la remet.
               </p>
               {menu.citations > 0 && <p>{menu.citations > 1 ? `${menu.citations} pages ou lignes y renvoient : ces liens seront morts.` : 'Une page ou une ligne y renvoie : ce lien sera mort.'}</p>}
               <div className="boutons">

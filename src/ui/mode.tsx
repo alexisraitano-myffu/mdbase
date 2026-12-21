@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Schema } from '../core/schema'
 import { BookOpen, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine } from 'lucide-react'
 import { Icone } from './icones'
+import { raccourci } from './clavier'
 
 // Mode consultation (spec §7) : l'espace en lecture seule, sans outils, pour
 // regarder ses données. Réglage du navigateur, jamais écrit dans l'espace.
@@ -62,7 +63,7 @@ export function useModeMemorise(): [boolean, () => void] {
 
 /** L’icône de bascule en haut à droite de la zone principale ; comme Obsidian, elle montre le mode où elle mène. */
 export function BasculeMode({ consultation, basculer }: { consultation: boolean; basculer: () => void }) {
-  const titre = consultation ? 'Passer en édition (Ctrl+E)' : 'Passer en consultation (Ctrl+E)'
+  const titre = `${consultation ? 'Passer en édition' : 'Passer en consultation'} (${raccourci('E')})`
   return (
     <button className="discret bascule-mode" onClick={basculer} title={titre} aria-label={titre} aria-pressed={consultation}>
       <Icone de={consultation ? PenLine : BookOpen} taille={17} />
@@ -133,7 +134,7 @@ export function useBarreReduite(): [boolean, () => void] {
 
 /** Réduit ou redéploie la barre latérale ; l'icône montre ce que fait le clic. */
 export function BasculeBarre({ reduite, basculer }: { reduite: boolean; basculer: () => void }) {
-  const titre = reduite ? 'Déployer la barre latérale (Ctrl+B)' : 'Réduire la barre latérale (Ctrl+B)'
+  const titre = `${reduite ? 'Déployer' : 'Réduire'} la barre latérale (${raccourci('B')})`
   return (
     <button className="discret bascule-barre" onClick={basculer} title={titre} aria-label={titre} aria-expanded={!reduite}>
       <Icone de={reduite ? PanelLeftOpen : PanelLeftClose} taille={16} />

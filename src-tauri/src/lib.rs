@@ -6,6 +6,8 @@ mod echos;
 mod fichiers;
 mod jira;
 mod mcp;
+#[cfg(target_os = "macos")]
+mod menu;
 
 use echos::Echos;
 use fichiers::Entree;
@@ -220,7 +222,10 @@ pub fn relayer_mcp() {
 
 pub fn lancer() {
     let liaison = Arc::new(mcp::Liaison::default());
-    tauri::Builder::default()
+    let constructeur = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let constructeur = constructeur.menu(menu::francais);
+    constructeur
         // Une seule app à la fois (premier greffon, avant tout le reste) : un deuxième lancement
         // s'arrête aussitôt et donne la main à la fenêtre ouverte, sauf s'il vient d'un relais MCP.
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {

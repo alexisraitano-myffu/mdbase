@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Command, Keyboard } from 'lucide-react'
-import { estChampDeSaisie } from './clavier'
+import { estChampDeSaisie, MAC } from './clavier'
 import { Fenetre } from './fenetre'
 import { flottantOuvert } from './flottant'
 import { Icone } from './icones'
@@ -8,8 +8,6 @@ import { Icone } from './icones'
 // Aide des raccourcis clavier (spec §12) : la liste de tous les raccourcis de
 // l'app, ouverte par le bouton en haut à droite ou par « ? ». Un raccourci
 // ajouté ailleurs dans l'interface s'ajoute aussi ici.
-
-const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
 
 /** Une touche : `mod` (Ctrl, ou Cmd sur Mac), `haut` / `bas` (flèches), ou son nom tel qu'il s'affiche. */
 type Touche = 'mod' | 'haut' | 'bas' | string

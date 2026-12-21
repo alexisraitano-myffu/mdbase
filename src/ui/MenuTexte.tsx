@@ -7,6 +7,7 @@ import { barre, codeEnLigne, COULEURS_SURLIGNAGE, gras, italique, surligner } fr
 import { couleurOption } from './couleurs'
 import { Flottant } from './flottant'
 import { Icone } from './icones'
+import { raccourci } from './clavier'
 
 // Menu du clic droit dans le corps d'une page (spec §9) : mise en forme du mot
 // ou de la sélection, surlignage par couleur, couper, copier, coller. Tout
@@ -59,7 +60,6 @@ export function MenuTexte(p: { vue: EditorView; x: number; y: number; fermer: ()
       {touches && <span className="discret raccourci-menu">{touches}</span>}
     </button>
   )
-  const mod = /Mac/.test(navigator.platform) ? 'Cmd+' : 'Ctrl+'
 
   return (
     <>
@@ -67,11 +67,11 @@ export function MenuTexte(p: { vue: EditorView; x: number; y: number; fermer: ()
       {pret && (
         <Flottant ancre={ancre.current} fermer={p.fermer}>
           <div className="menu-texte" role="menu" aria-label="Mise en forme">
-            {action(Bold, 'Gras', gras, `${mod}B`)}
-            {action(Italic, 'Italique', italique, `${mod}I`)}
+            {action(Bold, 'Gras', gras, raccourci('B'))}
+            {action(Italic, 'Italique', italique, raccourci('I'))}
             {action(Strikethrough, 'Barré', barre)}
             {action(Code, 'Code', codeEnLigne)}
-            {action(Link, 'Lien', lier, `${mod}K`)}
+            {action(Link, 'Lien', lier, raccourci('K'))}
             <div className="separateur-menu" />
             <div className="titre-menu discret">Surligner</div>
             <div className="couleurs-surlignage">

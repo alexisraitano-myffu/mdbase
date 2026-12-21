@@ -60,9 +60,9 @@ test('toutes les tâches : par base et par ligne, filtre À faire, recherche, co
   await expect(liste.getByRole('checkbox')).toHaveCount(1)
   await expect(liste.locator('.titre-contenu')).toHaveText(['Intégration'])
 
-  await page.getByRole('button', { name: 'Passer en consultation (Ctrl+E)' }).click()
+  await page.getByRole('button', { name: /^Passer en consultation/ }).click()
   await expect(liste.getByRole('checkbox', { name: 'Formulaire de contact' })).toBeDisabled()
-  await page.getByRole('button', { name: 'Passer en édition (Ctrl+E)' }).click()
+  await page.getByRole('button', { name: /^Passer en édition/ }).click()
 
   await liste.locator('.titre-contenu', { hasText: 'Intégration' }).click()
   await expect(page.locator('.titre-page')).toBeVisible()
