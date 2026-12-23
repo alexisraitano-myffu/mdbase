@@ -2,6 +2,7 @@ import { Document, isMap, isSeq, parse, parseDocument, type YAMLMap, type YAMLSe
 import { COULEURS } from './couleurs'
 import { estObjet } from './schema'
 import { OPTIONS_SORTIE_CONFIG } from './schema-ecriture'
+import { ecrireVueTaches, lireVueTaches, type ModificationVueTaches, type VueTaches } from './vue-taches'
 
 // `_espace.yaml` (spec §3) : organisation de la barre latérale. Les groupes
 // n'existent que là : déplacer une base ne touche aucun autre fichier (invariant 4).
@@ -16,9 +17,9 @@ export type Theme = { couleurs: Partial<Record<(typeof COULEURS)[number], string
  * Base des tâches (spec §9 « Base des tâches ») : ses lignes sont des tâches,
  * `fait` (case ou choix) dit lesquelles sont faites ; pour un choix,
  * `terminees` donne les options qui comptent comme faites ; `sous_taches`,
- * l'auto-relation (côté qui liste les sous-tâches).
+ * l'auto-relation (côté qui liste les sous-tâches) ; `vue`, leur présentation.
  */
-export type ConfigTaches = { base: string; fait: string; terminees?: string[]; echeance?: string; sous_taches?: string }
+export type ConfigTaches = { base: string; fait: string; terminees?: string[]; echeance?: string; sous_taches?: string; vue?: VueTaches }
 export type ConfigEspace = { dashboards: string[]; groupes: Groupe[]; horsGroupe: string[]; theme: Theme; taches?: ConfigTaches }
 
 export type OperationEspace =
@@ -36,6 +37,8 @@ export type OperationEspace =
   | { type: 'retirer_base'; base: string }
   /** Désigne la base des tâches, ou la retire (null). */
   | { type: 'regler_taches'; taches: ConfigTaches | null }
+  /** Change la présentation des tâches, clé par clé. */
+  | { type: 'vue_taches'; modifs: ModificationVueTaches }
 
 export class ErreurEspace extends Error {
   constructor(message: string) {
@@ -66,12 +69,14 @@ export function lireEspace(texte: string | null): ConfigEspace {
 export function lireConfigTaches(brut: unknown): ConfigTaches | undefined {
   if (!estObjet(brut) || typeof brut.base !== 'string' || typeof brut.fait !== 'string' || brut.base === '' || brut.fait === '') return undefined
   const terminees = chaines(brut.terminees)
+  const vue = lireVueTaches(brut.vue)
   return {
     base: brut.base,
     fait: brut.fait,
     ...(terminees.length > 0 && { terminees }),
     ...(typeof brut.echeance === 'string' && brut.echeance !== '' && { echeance: brut.echeance }),
     ...(typeof brut.sous_taches === 'string' && brut.sous_taches !== '' && { sous_taches: brut.sous_taches }),
+    ...(vue && { vue }),
   }
 }
 
@@ -157,12 +162,20 @@ export function modifierEspace(texte: string | null, op: OperationEspace): strin
     }
     case 'regler_taches':
       if (op.taches) {
-        const t = doc.createNode(op.taches) as YAMLMap
+        const { vue, ...reglages } = op.taches
+        const t = doc.createNode(reglages) as YAMLMap
         const terminees = t.get('terminees')
         if (isSeq(terminees)) terminees.flow = true
+        if (vue) ecrireVueTaches(doc, t, vue)
         doc.contents.set('taches', t)
       } else doc.contents.delete('taches')
       break
+    case 'vue_taches': {
+      const t = doc.contents.get('taches')
+      if (!isMap(t)) throw new ErreurEspace('Aucune base des tâches')
+      ecrireVueTaches(doc, t, op.modifs)
+      break
+    }
     case 'retirer_base':
       if (lireConfigTaches(doc.contents.toJSON().taches)?.base === op.base) doc.contents.delete('taches')
       for (const liste of [horsGroupe, ...groupes.items.flatMap((g) => (isMap(g) && isSeq(g.get('bases')) ? [g.get('bases') as YAMLSeq] : []))]) {

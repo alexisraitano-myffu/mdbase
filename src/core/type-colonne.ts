@@ -53,7 +53,7 @@ export function preparerType(source: SourceReglages & { taches: ConfigTaches | u
   const nouvelle: ColonneChoix = { cle, nom, type: d.vers, options: c.type === 'select' || c.type === 'multiselect' ? c.options : creees }
   refuserSiCasse(source, bases, schema, c, nouvelle, d)
   const suite = suivreReglages(
-    { bases, dashboards: source.dashboards },
+    { bases, dashboards: source.dashboards, taches: source.taches },
     { filtre: (base, f) => (base === d.base && f.colonne === d.cle ? traduire(c, nouvelle, f) : f) },
   )
   return { colonne: nouvelle, creees, valeurs, suite }

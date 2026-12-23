@@ -40,6 +40,8 @@ type Props = {
   valeursCreation: () => Modifications
   retenir: (id: string) => void
   ouvrir: (ligne: LigneChargee) => void
+  /** Libellé d'une colonne, quand la valeur seule ne dit pas ce qu'elle est. */
+  nomGroupe?: (g: Groupe) => string
 }
 
 type Position = { couloir: Groupe; groupe: Groupe }
@@ -52,7 +54,7 @@ type Entete = { entete: string }
  * d'une colonne crée une ligne qui en porte la valeur (§8). Glisser l'en-tête
  * d'une colonne sur un autre l'y place : l'ordre est écrit dans la vue.
  */
-export function Kanban({ espace, base, depot, vue, modifierVue, lignesVue, valeursCreation, retenir, ouvrir }: Props) {
+export function Kanban({ espace, base, depot, vue, modifierVue, lignesVue, valeursCreation, retenir, ouvrir, nomGroupe }: Props) {
   const lecture = useConsultation()
   const { etat } = useEspace()
   const lancer = useLancer()
@@ -70,7 +72,7 @@ export function Kanban({ espace, base, depot, vue, modifierVue, lignesVue, valeu
 
   const { groupes, couloirs } = useMemo(() => {
     if (!colGroupe) return { groupes: [], couloirs: [] }
-    const groupes = grouper(lignesVue, colGroupe, titre(colGroupe), true, undefined, apercu ?? vue.ordreGroupes)
+    const groupes = grouper(lignesVue, colGroupe, titre(colGroupe), true, undefined, apercu ?? vue.ordreGroupes).map((g) => (nomGroupe ? { ...g, libelle: nomGroupe(g) } : g))
     const couloirs: Groupe[] = colCouloir
       ? grouper(lignesVue, colCouloir, titre(colCouloir))
       : [{ cle: '*', libelle: '', lignes: lignesVue }]

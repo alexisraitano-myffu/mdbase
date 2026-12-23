@@ -40,6 +40,7 @@ import { FICHIER_SYNCHRO, lireEtatSynchro, type EtatSynchro } from './jira/synch
 import { schemaJira, VUE_JIRA } from './jira/ticket'
 import { copierSchema, ErreurSchema, modifierSchema, nouveauSchema, type OperationSchema } from './schema-ecriture'
 import { CHAMPS_MODIFIABLES, lireVue, modifierVue, vueParDefaut, type ModificationVue, type TypeVue, type Vue } from './vue'
+import type { ModificationVueTaches } from './vue-taches'
 import {
   lireMiseEnPage,
   miseEnPageParDefaut,
@@ -407,6 +408,11 @@ export class DepotEspace {
   /** Désigne la base des tâches (spec §9 « Base des tâches »), ou la retire (null). */
   reglerTaches(taches: ConfigTaches | null): Promise<void> {
     return this.enFile(() => this.modifierEspace({ type: 'regler_taches', taches }))
+  }
+
+  /** Change la présentation des tâches (spec §9 « Présentation des tâches »). */
+  modifierVueTaches(modifs: ModificationVueTaches): Promise<void> {
+    return this.enFile(() => this.modifierEspace({ type: 'vue_taches', modifs }))
   }
 
   /**
@@ -1065,7 +1071,6 @@ export class DepotEspace {
       const n = await this.depot(base).remplacerValeurs(cle, changements)
       await this.modifierSchema(base, { type: 'renommer_option', cle, label, nouveau })
       await this.appliquerSuite(suite)
-      if (suite.taches) await this.modifierEspace({ type: 'regler_taches', taches: suite.taches })
       this.publier()
       return n
     })
@@ -1121,6 +1126,7 @@ export class DepotEspace {
 
   /** Écrit les réglages qui suivent un changement d'option ou de type, depuis une opération déjà dans la file. */
   private async appliquerSuite(suite: SuiteReglages): Promise<void> {
+    if (suite.taches) await this.modifierEspace({ type: 'regler_taches', taches: suite.taches })
     for (const r of suite.rollups) await this.modifierSchema(r.base, { type: 'modifier_colonne', cle: r.cle, proprietes: { filtre: r.filtre } })
     for (const v of suite.vues) await this.ecrireVue(v.base, v.id, v.modifs)
     for (const p of suite.pages) {

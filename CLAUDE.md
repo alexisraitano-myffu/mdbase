@@ -65,6 +65,7 @@ src/
     modeles.ts             modèles (spec §19) : lecture de `modeles/<id>/`, dates `{{jour:N}}`, références `base`/`cible` qui suivent un identifiant dédoublonné
     modules.ts             magasin de modules (spec §19) : modules utilisés par l'espace, déduits des fichiers (vues, dashboards, tâches, Jira), toujours actifs
     base-taches.ts         base des tâches (clé `taches` de `_espace.yaml`) : résolution contre le schéma, faite / valeur à écrire, échéance, tri, tâches liées à une page
+    vue-taches.ts          présentation de « Toutes les tâches » (clé `taches.vue` de `_espace.yaml`) : lecture, écriture clé par clé, périodes d'échéance, groupes, colonne du kanban
     historique.ts          annuler / rétablir : changements notés par DepotBase (journal), étapes groupées par DepotEspace.enUneEtape
     ia/                    assistant IA (spec §12, « Module IA ») : modele.ts (interface ModeleIA,
                            indépendante du fournisseur), outils.ts (outils, consigne, description de
