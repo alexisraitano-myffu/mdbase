@@ -641,3 +641,34 @@ test('documents : une entrée dédiée, chercher, lire une fiche, suivre une lig
   expect(await espace.lister('_assistant/documents')).not.toContain('2026-09-30--point-s40.md')
 })
 
+test('documents : ajouter un fichier sans l’inbox, corriger sa fiche', async ({ espace, page }) => {
+  await espace.base('Projets')
+  await activer(page)
+  await allumer(page, 'Contexte IA')
+  await page.locator('.barre-laterale').getByRole('button', { name: /^Documents/ }).click()
+  const panneau = page.getByRole('complementary', { name: 'Documents' })
+  await panneau.locator('input[type=file]').setInputFiles({ name: 'comite.md', mimeType: 'text/markdown', buffer: Buffer.from('# CR comité\n\nLe budget est validé.\n') })
+
+  // La fiche s'ouvre en correction : la date et les lignes ne se devinent pas.
+  await panneau.getByLabel('Titre').fill('CR comité de pilotage')
+  await panneau.getByLabel('Date', { exact: true }).fill('2026-10-02')
+  await panneau.getByRole('button', { name: 'Lier une ligne' }).click()
+  await page.getByPlaceholder('Chercher une ligne à lier').fill('site vit')
+  await page.getByRole('option', { name: 'Site vitrine' }).first().click()
+  await page.screenshot({ path: 'test-results/document-correction.png' })
+  await panneau.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(panneau.getByRole('heading', { name: 'CR comité de pilotage' })).toBeVisible()
+  await expect(panneau.locator('.infos-document')).toContainText('02/10/2026')
+
+  const [fichier] = (await espace.lister('_assistant/documents')).filter((n) => n.endsWith('.md'))
+  const texte = await espace.lire(`_assistant/documents/${fichier}`)
+  expect(texte).toContain('titre: CR comité de pilotage')
+  expect(texte).toContain('projets/psite001')
+  expect(texte).toContain('Le budget est validé.')
+
+  // Un lien se retire de la même façon.
+  await panneau.getByRole('button', { name: /^Corriger le document/ }).click()
+  await panneau.getByRole('button', { name: 'Ne plus lier « Site vitrine »' }).click()
+  await panneau.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect.poll(() => espace.lire(`_assistant/documents/${fichier}`)).not.toContain('psite001')
+})

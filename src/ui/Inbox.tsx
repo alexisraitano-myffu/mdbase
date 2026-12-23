@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { Check, ChevronDown, ChevronRight, FileText, Paperclip, Sparkles, StickyNote, Trash2, X } from 'lucide-react'
 import type { DepotEspace } from '../core/depot-espace'
 import { horodatage, type ElementInbox, type ElementTraite } from '../core/ia/connaissance'
-import { convertirFichier, EXTENSIONS } from '../adapters/conversion/convertir'
+import { EXTENSIONS } from '../adapters/conversion/convertir'
 import { maintenant } from '../adapters/navigateur'
+import { rangerFichiers } from './fichiersDeposes'
 import { Icone } from './icones'
 import type { SessionAssistant } from './sessionAssistant'
 import { useLargeurPanneau } from './useLargeurPanneau'
@@ -68,20 +69,7 @@ export function PanneauInbox(p: {
 
   /** Dépose des fichiers, convertis en Markdown ; les limites de la conversion sont dites. */
   const deposerFichiers = async (fichiers: readonly File[]) => {
-    const dites: string[] = []
-    for (const f of fichiers) {
-      try {
-        const c = await convertirFichier(f.name, new Uint8Array(await f.arrayBuffer()))
-        if (c.texte.trim() === '') dites.push(`${f.name} : aucun texte lu, non ajouté.`)
-        else {
-          await espace.assistant.connaissance.deposer({ titre: c.titre, texte: c.texte, source: f.name }, horodatage(new Date()))
-          dites.push(...c.avertissements.map((a) => `${f.name} : ${a}.`))
-        }
-      } catch (e) {
-        dites.push(`${f.name} : ${e instanceof Error ? e.message : String(e)}`)
-      }
-    }
-    setNotes(dites)
+    setNotes(await rangerFichiers(fichiers, (d) => espace.assistant.connaissance.deposer(d, horodatage(new Date()))))
     inbox.relire()
   }
   const ajouter = async () => {

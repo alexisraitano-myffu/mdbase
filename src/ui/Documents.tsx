@@ -1,17 +1,21 @@
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowLeft, FileText, Search, Trash2, X } from 'lucide-react'
+import { ArrowLeft, FileText, Link2, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import type { DepotEspace } from '../core/depot-espace'
-import type { DocumentConnaissance } from '../core/ia/connaissance'
+import { EXTENSIONS } from '../adapters/conversion/convertir'
+import { aujourdhui } from '../adapters/navigateur'
+import { horodatage, type DocumentConnaissance } from '../core/ia/connaissance'
 import { ContexteOuvrir, titreDe, useEspace } from './contexte-espace'
+import { rangerFichiers } from './fichiersDeposes'
 import { Icone } from './icones'
 import { ContenuMarkdown } from './Markdown'
 import type { SessionAssistant } from './sessionAssistant'
+import { ChercherLigne } from './Taches'
 import { useLargeurPanneau } from './useLargeurPanneau'
 
 // Documents et contexte de l'assistant (spec §18) : un panneau à droite, comme
 // l'inbox, ouvert depuis la barre latérale quand le module Contexte IA est actif
-// (§19). Les documents arrivent par l'inbox ; ici on les retrouve, on les lit,
-// on suit les lignes qu'ils concernent, on les supprime.
+// (§19). Les documents arrivent par l'inbox ou s'ajoutent ici ; on les retrouve,
+// on les lit, on corrige leur fiche, on suit les lignes concernées, on les supprime.
 
 export type OngletDocuments = 'documents' | 'contexte'
 
@@ -97,8 +101,33 @@ function ListeDocuments(p: { espace: DepotEspace; documents: DocumentConnaissanc
   const [recherche, setRecherche] = useState('')
   const [remplaces, setRemplaces] = useState(false)
   const [ouvert, setOuvert] = useState<string | null>(null)
+  // Document tout juste ajouté : sa fiche s'ouvre en correction (la date et les lignes ne se devinent pas).
+  const [aCorriger, setACorriger] = useState<string | null>(null)
+  const [notes, setNotes] = useState<string[]>([])
+  const [survol, setSurvol] = useState(false)
+  const choixFichier = useRef<HTMLInputElement>(null)
   const document = p.documents.find((d) => d.id === ouvert)
-  if (document) return <FicheDocument {...p} document={document} ouvrir={setOuvert} retour={() => setOuvert(null)} />
+  if (document) {
+    const aller = (id: string | null) => {
+      setACorriger(null)
+      setNotes([])
+      setOuvert(id)
+    }
+    return <FicheDocument key={document.id} {...p} document={document} notes={notes} enCorrection={aCorriger === document.id} ouvrir={aller} retour={() => aller(null)} />
+  }
+
+  const ajouter = async (fichiers: readonly File[]) => {
+    const ids: string[] = []
+    const dites = await rangerFichiers(fichiers, async (d) => {
+      ids.push(await p.espace.assistant.connaissance.ajouterDocument({ ...d, date: aujourdhui(), lignes: [] }, horodatage(new Date())))
+    })
+    setNotes(dites)
+    if (ids.length === 1) {
+      setACorriger(ids[0]!)
+      setOuvert(ids[0]!)
+    }
+    p.relire()
+  }
 
   const mots = plier(recherche).split(/\s+/).filter(Boolean)
   const nbRemplaces = p.documents.filter((d) => d.remplacePar).length
@@ -118,11 +147,48 @@ function ListeDocuments(p: { espace: DepotEspace; documents: DocumentConnaissanc
   }
 
   return (
-    <div className="fil-ia documents">
-      <label className="recherche-documents">
-        <Icone de={Search} taille={14} />
-        <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher dans les documents" aria-label="Chercher dans les documents" />
-      </label>
+    <div
+      className={`fil-ia documents${survol ? ' depot-ia' : ''}`}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        setSurvol(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSurvol(false)
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer.files.length === 0) return
+        e.preventDefault()
+        setSurvol(false)
+        void ajouter([...e.dataTransfer.files])
+      }}
+    >
+      <div className="tete-documents">
+        <label className="recherche-documents">
+          <Icone de={Search} taille={14} />
+          <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher dans les documents" aria-label="Chercher dans les documents" />
+        </label>
+        <input
+          ref={choixFichier}
+          type="file"
+          multiple
+          hidden
+          accept={EXTENSIONS.join(',')}
+          onChange={(e) => {
+            if (e.target.files?.length) void ajouter([...e.target.files])
+            e.target.value = ''
+          }}
+        />
+        <button className="discret action-inbox" onClick={() => choixFichier.current?.click()} title="Ajouter un document sans passer par l’inbox (ou lâche le fichier ici)">
+          <Icone de={Plus} taille={14} /> Ajouter
+        </button>
+      </div>
+      {notes.map((n, i) => (
+        <p key={i} className="discret note-inbox">
+          {n}
+        </p>
+      ))}
       {nbRemplaces > 0 && (
         <label className="case-a-cocher filtre-remplaces">
           <input type="checkbox" checked={remplaces} onChange={(e) => setRemplaces(e.target.checked)} />
@@ -130,7 +196,7 @@ function ListeDocuments(p: { espace: DepotEspace; documents: DocumentConnaissanc
         </label>
       )}
       {p.documents.length === 0 ? (
-        <p className="discret">Aucun document : les présentations et comptes rendus traités depuis l’inbox arrivent ici, et l’assistant y cherche quand ta demande en parle.</p>
+        <p className="discret">Aucun document : ajoute un fichier, ou traite-le depuis l’inbox ; l’assistant y cherche quand ta demande en parle.</p>
       ) : retenus.length === 0 ? (
         <p className="discret">Aucun document ne correspond.</p>
       ) : (
@@ -163,10 +229,11 @@ function ListeDocuments(p: { espace: DepotEspace; documents: DocumentConnaissanc
   )
 }
 
-function FicheDocument(p: { espace: DepotEspace; documents: DocumentConnaissance[]; document: DocumentConnaissance; relire: () => void; ouvrir: (id: string) => void; retour: () => void }) {
+function FicheDocument(p: { espace: DepotEspace; documents: DocumentConnaissance[]; document: DocumentConnaissance; notes: string[]; enCorrection: boolean; relire: () => void; ouvrir: (id: string) => void; retour: () => void }) {
   const { etat } = useEspace()
   const ouvrirLigne = useContext(ContexteOuvrir)
   const [supprimer, setSupprimer] = useState(false)
+  const [correction, setCorrection] = useState(p.enCorrection)
   const d = p.document
   const remplacant = d.remplacePar ? p.documents.find((x) => x.id === d.remplacePar) : undefined
   const remplace = p.documents.filter((x) => x.remplacePar === d.id)
@@ -186,15 +253,35 @@ function FicheDocument(p: { espace: DepotEspace; documents: DocumentConnaissance
             </button>
           </span>
         ) : (
-          <button className="discret action-inbox" onClick={() => setSupprimer(true)} aria-label={`Supprimer le document « ${d.titre} »`}>
-            <Icone de={Trash2} taille={14} /> Supprimer
-          </button>
+          <span className="confirmer-inbox">
+            {!correction && (
+              <button className="discret action-inbox" onClick={() => setCorrection(true)} aria-label={`Corriger le document « ${d.titre} »`} title="Corriger le titre, la date et les lignes concernées">
+                <Icone de={Pencil} taille={14} /> Corriger
+              </button>
+            )}
+            <button className="discret action-inbox" onClick={() => setSupprimer(true)} aria-label={`Supprimer le document « ${d.titre} »`}>
+              <Icone de={Trash2} taille={14} /> Supprimer
+            </button>
+          </span>
         )}
       </div>
-      <h3 className="titre-document">{d.titre}</h3>
+      {p.notes.map((n, i) => (
+        <p key={i} className="discret note-inbox">
+          {n}
+        </p>
+      ))}
+      {correction ? (
+        <CorrectionDocument espace={p.espace} document={d} relire={p.relire} fermer={() => setCorrection(false)} />
+      ) : (
+        <h3 className="titre-document">{d.titre}</h3>
+      )}
       <dl className="infos-document">
-        <dt>Date</dt>
-        <dd>{jour(d.date)}</dd>
+        {!correction && (
+          <>
+            <dt>Date</dt>
+            <dd>{jour(d.date)}</dd>
+          </>
+        )}
         {d.source && (
           <>
             <dt>Fichier</dt>
@@ -207,7 +294,7 @@ function FicheDocument(p: { espace: DepotEspace; documents: DocumentConnaissance
             <dd>{d.ajoute.replace(/^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d).*/, '$3/$2/$1 à $4')}</dd>
           </>
         )}
-        {d.lignes.length > 0 && (
+        {!correction && d.lignes.length > 0 && (
           <>
             <dt>Concerne</dt>
             <dd className="lignes-document">
@@ -249,6 +336,81 @@ function FicheDocument(p: { espace: DepotEspace; documents: DocumentConnaissance
       </dl>
       <ContenuMarkdown texte={d.texte} className="texte-document" />
     </div>
+  )
+}
+
+/** Titre, date et lignes concernées d'un document (spec §18) ; son texte ne se modifie pas ici. */
+function CorrectionDocument(p: { espace: DepotEspace; document: DocumentConnaissance; relire: () => void; fermer: () => void }) {
+  const { etat } = useEspace()
+  const d = p.document
+  const [titre, setTitre] = useState(d.titre)
+  const [date, setDate] = useState(d.date)
+  const [lignes, setLignes] = useState(d.lignes)
+  const [lier, setLier] = useState(false)
+  const [erreur, setErreur] = useState<string | null>(null)
+  const ancre = useRef<HTMLButtonElement>(null)
+  const enregistrer = () =>
+    void p.espace.assistant.connaissance.corrigerDocument(d.id, { titre, date, lignes }).then(
+      () => {
+        p.relire()
+        p.fermer()
+      },
+      (e: unknown) => setErreur(e instanceof Error ? e.message : String(e)),
+    )
+  return (
+    <form
+      className="correction-document"
+      onSubmit={(e) => {
+        e.preventDefault()
+        enregistrer()
+      }}
+    >
+      <label>
+        Titre
+        <input value={titre} autoFocus onChange={(e) => setTitre(e.target.value)} />
+      </label>
+      <label>
+        Date
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </label>
+      <div className="lignes-document" role="group" aria-label="Lignes concernées">
+        {lignes.map((l) => {
+          const [base = '', id = ''] = l.split('/')
+          const nom = titreDe(etat, base, id) ?? l
+          return (
+            <span key={l} className="citation-ia">
+              {nom}
+              <button type="button" onClick={() => setLignes((ls) => ls.filter((x) => x !== l))} aria-label={`Ne plus lier « ${nom} »`}>
+                <Icone de={X} taille={12} />
+              </button>
+            </span>
+          )
+        })}
+        <button ref={ancre} type="button" className="discret action-inbox" onClick={() => setLier(true)}>
+          <Icone de={Link2} taille={14} /> Lier une ligne
+        </button>
+      </div>
+      {lier && (
+        <ChercherLigne
+          ancre={ancre.current}
+          sauf=""
+          fermer={() => setLier(false)}
+          choisir={(l) => {
+            setLier(false)
+            setLignes((ls) => (ls.includes(`${l.base}/${l.id}`) ? ls : [...ls, `${l.base}/${l.id}`]))
+          }}
+        />
+      )}
+      {erreur && <p className="erreur">{erreur}</p>}
+      <div className="boutons">
+        <button type="button" onClick={p.fermer}>
+          Annuler
+        </button>
+        <button type="submit" className="principal" disabled={titre.trim() === '' || date === ''}>
+          Enregistrer
+        </button>
+      </div>
+    </form>
   )
 }
 

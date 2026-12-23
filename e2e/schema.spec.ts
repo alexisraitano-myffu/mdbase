@@ -89,6 +89,26 @@ test.describe('bases, groupes et colonnes', () => {
     expect(await espace.lire('projets/_schema.yaml')).not.toContain('label: Terminé')
   })
 
+  test('renommer une option : lignes, filtres et kanban suivent, une formule qui la cite est signalée', async ({ espace, page }) => {
+    await espace.base('Projets')
+    await menuColonne(page, 'Statut')
+    await page.getByRole('button', { name: 'Options…' }).click()
+    await page.getByRole('button', { name: 'Renommer l’option « Terminé »' }).click()
+    const fenetre = page.locator('.confirmation')
+    await expect(fenetre).toContainText('1 ligne sera réécrite')
+    await expect(fenetre).toContainText('À corriger à la main : formule « Jours restants » de Projets')
+    const nom = fenetre.getByLabel('Nouveau libellé')
+    await nom.fill('En cours')
+    await expect(fenetre).toContainText('Une option « En cours » existe déjà.')
+    await expect(fenetre.getByRole('button', { name: 'Renommer' })).toBeDisabled()
+    await nom.fill('Livré')
+    await page.screenshot({ path: 'test-results/renommer-option.png' })
+    await nom.press('Enter')
+    await expect.poll(() => espace.lire('projets/audit-securite--paudi004.md')).toContain('statut: Livré\n')
+    await expect(espace.rangee('Audit sécurité')).toContainText('Livré')
+    expect(await espace.lire('projets/_schema.yaml')).toContain('label: Livré')
+  })
+
   test('« Inclure l’heure » sur une date : saisie à la minute, l’option retirée ne perd aucune heure', async ({ espace, page }) => {
     await espace.base('Projets')
     await menuColonne(page, 'Revue client')

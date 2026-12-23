@@ -1105,6 +1105,12 @@ export class DepotEspace {
     return this.options.maintenant?.() ?? `${this.options.aujourdhui()}T00:00`
   }
 
+  /** Ce qu'un renommage d'option ferait suivre, et ce qu'il laisserait à corriger à la main (texte libre). */
+  apercuRenommage(base: string, cle: string, label: string): { suivis: string[]; aVerifier: string[] } {
+    const { suivis, aVerifier } = suiteRenommage(this.sourceReglages(), { base, cle, ancien: label, nouveau: label })
+    return { suivis, aVerifier }
+  }
+
   private sourceReglages() {
     return {
       bases: [...this.bases.values()].flatMap((b) => (b.depot ? [{ id: b.id, schema: b.depot.schema, vues: b.vues, pages: b.pages }] : [])),
