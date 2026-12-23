@@ -10,3 +10,9 @@ L'app Windows n'est pas encore signée : au premier lancement, Windows SmartScre
 **Mac**
 
 - **`mdbase-mac.dmg`** : ouvre-le et glisse mdbase dans Applications. Une seule app pour les Mac Apple Silicon et Intel, signée et vérifiée par Apple : elle s'ouvre sans avertissement.
+
+**Mises à jour**
+
+À partir de la version 1.18.0, l'app annonce les nouvelles versions et les installe d'un clic (la version portable renvoie à cette page). Si tu as une version plus ancienne, installe celle-ci à la main, une dernière fois.
+
+Les fichiers `mdbase-mac.app.tar.gz` et `latest.json` servent à ces mises à jour : tu n'as pas à les télécharger.
