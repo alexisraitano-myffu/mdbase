@@ -86,7 +86,8 @@ test.describe('bases, groupes et colonnes', () => {
     await page.getByRole('option', { name: 'En cours' }).click()
     await confirmation.getByRole('button', { name: 'Retirer' }).click()
     await expect.poll(() => espace.lire('projets/audit-securite--paudi004.md')).toContain('statut: En cours\n')
-    expect(await espace.lire('projets/_schema.yaml')).not.toContain('label: Terminé')
+    // Les lignes sont écrites d'abord, le schéma ensuite.
+    await expect.poll(() => espace.lire('projets/_schema.yaml')).not.toContain('label: Terminé')
   })
 
   test('renommer une option : lignes, filtres et kanban suivent, une formule qui la cite est signalée', async ({ espace, page }) => {
