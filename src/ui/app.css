@@ -1633,6 +1633,12 @@ button.lien { background: none; border: none; padding: 0; color: var(--accent); 
 }
 .compte-selection { font-weight: 500; margin-right: 6px; }
 .astuce-selection { font-size: 0.8em; margin-right: 6px; }
+/* Nouvelle version de l'app de bureau (spec §17) */
+.annonce-version { position: fixed; bottom: 16px; right: 16px; z-index: 20; display: flex; gap: 10px; width: 340px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 0.8rem 0.9rem; border-radius: 10px; background: var(--surface); color: var(--texte); font-size: 0.9em; text-align: left; box-shadow: 0 0 0 1px rgba(var(--ombre), 0.06), 0 3px 12px rgba(var(--ombre), 0.18); }
+.annonce-version > .icone, .annonce-version > svg { flex: none; margin-top: 2px; }
+.annonce-version > div { flex: 1; min-width: 0; }
+.annonce-version p { margin: 0.25rem 0 0; overflow-wrap: anywhere; }
+.annonce-version .boutons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 0.6rem; }
 .bandeau-info {
   position: fixed;
   bottom: 16px;

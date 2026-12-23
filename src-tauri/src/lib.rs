@@ -5,6 +5,7 @@
 mod echos;
 mod fichiers;
 mod jira;
+mod maj;
 mod mcp;
 #[cfg(target_os = "macos")]
 mod menu;
@@ -215,6 +216,23 @@ fn mcp_connecter_claude_desktop() -> Result<Vec<String>, String> {
     mcp::connecter_claude_desktop()
 }
 
+/// La dernière version publiée si elle est plus récente (spec §17).
+#[tauri::command]
+async fn maj_chercher(app: AppHandle) -> Result<Option<maj::Annonce>, String> {
+    maj::chercher(&app).await
+}
+
+#[tauri::command]
+async fn maj_telecharger(app: AppHandle, prete: State<'_, maj::Prete>) -> Result<(), String> {
+    maj::telecharger(&app, &prete).await
+}
+
+/// Installe la version téléchargée et relance l'app ; la page a déjà écrit ce qui était en attente.
+#[tauri::command]
+async fn maj_installer(app: AppHandle, prete: State<'_, maj::Prete>) -> Result<(), String> {
+    maj::installer(&app, &prete)
+}
+
 /// `mdbase --mcp` : relais entre un client MCP et l'app ouverte, sans fenêtre.
 pub fn relayer_mcp() {
     mcp::relayer()
@@ -240,7 +258,9 @@ pub fn lancer() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Espace::default())
+        .manage(maj::Prete::default())
         .manage(liaison.clone())
         .setup(move |app| {
             // Sans écoute (port refusé…), l'app marche ; seul Claude ne la joint pas.
@@ -267,7 +287,10 @@ pub fn lancer() {
             mcp_pret,
             mcp_reponse,
             mcp_executable,
-            mcp_connecter_claude_desktop
+            mcp_connecter_claude_desktop,
+            maj_chercher,
+            maj_telecharger,
+            maj_installer
         ])
         .run(tauri::generate_context!())
         .expect("lancement de mdbase");

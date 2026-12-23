@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ALargeSmall } from 'lucide-react'
 import { Choix } from './Choix'
 import { Flottant } from './flottant'
+import { estBureau } from '../adapters/tauri/bureau'
 import { Icone } from './icones'
+import { ReglageVersions } from './MiseAJour'
 import { Interrupteur, Reglage, Section } from './reglages'
 
 // Options d'affichage : thème (clair, sombre ou celui du système), largeur des
@@ -159,6 +161,7 @@ export function BoutonAffichage() {
                 <Choix libelle="Densité" valeur={a.densite} entrees={ENTREES_DENSITE} changer={(v) => changerAffichage({ densite: v as Densite })} />
               </Reglage>
             </Section>
+            {estBureau() && <ReglageVersions />}
           </div>
         </Flottant>
       )}

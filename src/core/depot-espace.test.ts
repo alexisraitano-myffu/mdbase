@@ -290,3 +290,27 @@ describe('DepotEspace : ordre des onglets de vues', () => {
     expect(await a.lire('projets/_schema.yaml')).toContain('vues: [ tableau ]')
   })
 })
+
+describe('DepotEspace : tout écrire avant un redémarrage', () => {
+  const NAVI = 'projets/navi--k2x9m4pq.md'
+  const depotProjets = (espace: DepotEspace) => {
+    const c = espace.etat().bases.get('projets')!.chargement
+    if (!c.ok) throw new Error(c.raison)
+    return espace.etat().bases.get('projets')!.depot!
+  }
+
+  it('écrit la saisie en attente', async () => {
+    const { a, espace } = await ouvrir()
+    depotProjets(espace).modifier(NAVI, 'budget', 250)
+    await espace.toutEcrire()
+    expect(await a.lire(NAVI)).toContain('budget: 250')
+  })
+
+  it('lève l’erreur d’une écriture refusée, mais pas celle d’avant, déjà signalée', async () => {
+    const { a, espace } = await ouvrir()
+    await a.ecrire(NAVI, 'plus de frontmatter')
+    depotProjets(espace).modifier(NAVI, 'budget', 250)
+    await expect(espace.toutEcrire()).rejects.toThrow(NAVI)
+    await expect(espace.toutEcrire()).resolves.toBeUndefined()
+  })
+})

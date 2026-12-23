@@ -87,6 +87,7 @@ src/
                  PDF (pdf.js) ; les deux dernières chargées à la demande
     tauri/       app de bureau (§17) : AdaptateurBureau sur les commandes natives, dossier retenu, surveillance ;
                  jira.ts : client Jira dont les requêtes partent du natif (§16), connexion gardée par le système
+                 maj.ts : nouvelles versions (§17), réglage et annonce retenus par la machine
                  mcp.ts : appels MCP reçus du natif, exécutés par core/ia/mcp.ts (serveurMcp), réponses renvoyées
     navigateur.ts  services injectés dans le cœur (aléatoire, minuteur)
   outils/        outils Node qui utilisent le cœur, jamais l'UI (tsconfig.outils.json)
@@ -101,6 +102,7 @@ src-tauri/       app de bureau Tauri 2 (Rust) : fichiers.rs (accès au dossier, 
                  lib.rs (commandes, dossier retenu, surveillance notify), echos.rs (écritures de l'app ignorées par la surveillance),
                  jira.rs (transport Jira et identifiants dans le gestionnaire du système, le token ne revient jamais à la page),
                  mcp.rs (§17 : écoute locale à jeton vers la page, relais `mdbase --mcp` qui ouvre l'app, connexion à Claude Desktop).
+                 maj.rs (§17 : cherche, vérifie et installe une version ; signature exigée, paquets faits avec maj.conf.json, latest.json par .github/derniere-version.mjs),
                  menu.rs (barre de menus de macOS en français, Mac seulement ; garde Édition, sans quoi ⌘C / ⌘V / ⌘Z ne jouent plus dans la page),
                  Info.plist (fusionné par Tauri dans l'app Mac : français déclaré, pour les entrées ajoutées par macOS et la fenêtre de choix du dossier). Installeur Windows et app Mac (universelle, signée et notarisée, secrets Apple listés en tête du fichier) par .github/workflows/bureau.yml
 ```
@@ -141,7 +143,7 @@ Trois projets TypeScript (`tsconfig.core.json`, `tsconfig.app.json`, `tsconfig.t
 - Chemins critiques (perte de données : écriture, réécriture préservant les champs inconnus, suppressions, renommages) : `npm test` avant tout commit qui les touche.
 - Bout en bout : Playwright dans `e2e/` (`*.spec.ts`, hors Vitest). La fixture `e2e/espace.ts` ouvre une copie neuve de la démo par test : `showDirectoryPicker` y est remplacé par un dossier OPFS (même API de fichiers, sans sélecteur à cliquer), et `espace.ecrire/lire/supprimer` simulent les changements faits ailleurs. Toute erreur de console fait échouer le test. `@playwright/test` est figé sur la version dont le navigateur est déjà en cache (pas de téléchargement) ; le monter implique `npx playwright install chromium-headless-shell`.
 - `E2E_URL` vise une autre adresse que le serveur de dev : la CI joue les e2e sur le build publié (`vite preview` sous `/mdbase/`). Les tests naviguent en relatif (`page.goto('./')`) pour supporter ce sous-chemin.
-- Fichiers e2e par domaine : `tableau` (édition, relations, sélection et actions en lot, recopie, copier-coller), `schema` (colonnes, filtres, formules), `vues` (pages, kanban, temps, dashboards, recherche, socle), `echange` (import/export), `taches` (onglet Tâches, Toutes les tâches), `synchro`, `accueil`, `assistant` (service IA simulé par `page.route`). Vues temporelles : `page.clock.setFixedTime` avant d'ouvrir la base (la démo est datée de l'automne 2026).
+- Fichiers e2e par domaine : `tableau` (édition, relations, sélection et actions en lot, recopie, copier-coller), `schema` (colonnes, filtres, formules), `vues` (pages, kanban, temps, dashboards, recherche, socle), `echange` (import/export), `taches` (onglet Tâches, Toutes les tâches), `synchro`, `accueil`, `versions` (app de bureau au natif simulé), `assistant` (service IA simulé par `page.route`). Vues temporelles : `page.clock.setFixedTime` avant d'ouvrir la base (la démo est datée de l'automne 2026).
 - Une fonctionnalité d'interface livrée reçoit son test de bout en bout ; la validation d'Alexis dans Chrome reste le dernier mot sur le ressenti.
 
 ## Jalons
@@ -184,4 +186,4 @@ Dépôt public `alexisraitano-myffu/mdbase` (licence MIT). `.github/workflows/pa
 
 ## Environnement
 
-Aucune variable d’environnement. Aucune télémétrie. Appels réseau : le module IA, désactivé par défaut, vers l’adresse que l’utilisateur a saisie (spec §12, « Module IA ») ; dans l’app de bureau seulement, la synchro Jira vers le site de la base, une fois la connexion saisie (spec §16).
+Aucune variable d’environnement. Aucune télémétrie. Appels réseau : le module IA, désactivé par défaut, vers l’adresse que l’utilisateur a saisie (spec §12, « Module IA ») ; dans l’app de bureau seulement, la synchro Jira vers le site de la base, une fois la connexion saisie (spec §16), et la recherche de nouvelles versions sur GitHub, une fois par jour, activée par défaut (spec §17).

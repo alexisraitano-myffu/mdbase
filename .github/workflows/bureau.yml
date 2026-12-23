@@ -11,6 +11,13 @@
 #   APPLE_API_ISSUER            App Store Connect › Clés : Issuer ID
 #   APPLE_API_KEY               App Store Connect › Clés : Key ID
 #   APPLE_API_KEY_P8            contenu du fichier AuthKey_<Key ID>.p8
+#
+# Secrets de la mise à jour depuis l'app (sans eux, pas de paquet de mise à jour,
+# et un tag de release échoue). Clé créée par `npx tauri signer generate`, dont la
+# moitié publique est dans src-tauri/tauri.conf.json. La perdre oblige chacun à
+# réinstaller à la main : en garder une copie hors de GitHub.
+#   TAURI_SIGNING_PRIVATE_KEY           contenu du fichier de clé privée
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  son mot de passe
 name: App de bureau
 
 on:
@@ -24,6 +31,9 @@ on:
 
 permissions:
   contents: write
+
+env:
+  MAJ: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
 
 jobs:
   windows:
@@ -40,11 +50,22 @@ jobs:
           workspaces: src-tauri
       - run: npm ci
       - run: cargo test --manifest-path src-tauri/Cargo.toml
-      - run: npx tauri build --bundles nsis
+      - name: Une release est toujours signée pour la mise à jour
+        if: startsWith(github.ref, 'refs/tags/bureau-v') && env.MAJ != 'true'
+        shell: bash
+        run: |
+          echo "Secret TAURI_SIGNING_PRIVATE_KEY absent : les apps installées refuseraient cette version."
+          exit 1
+      - name: Installeur
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --bundles nsis ${{ env.MAJ == 'true' && '--config src-tauri/maj.conf.json' || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: mdbase-windows
-          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe*
           if-no-files-found: error
       # Version portable : l'exécutable seul, sans installation (WebView2 est déjà dans Windows 10 et 11).
       - uses: actions/upload-artifact@v4
@@ -120,7 +141,17 @@ jobs:
           security find-identity -p codesigning "$essai"
           security find-identity -v -p codesigning "$essai" | grep -q "1 valid identities found"
           security delete-keychain "$essai"
-      - run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+      - name: Une release est toujours signée pour la mise à jour
+        if: startsWith(github.ref, 'refs/tags/bureau-v') && env.MAJ != 'true'
+        shell: bash
+        run: |
+          echo "Secret TAURI_SIGNING_PRIVATE_KEY absent : les apps installées refuseraient cette version."
+          exit 1
+      - name: App et image disque
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --target universal-apple-darwin --bundles app,dmg ${{ env.MAJ == 'true' && '--config src-tauri/maj.conf.json' || '' }}
       # Tauri notarise l'app, pas l'image disque : on la notarise aussi, pour qu'un
       # dmg téléchargé s'ouvre sans alerte de Gatekeeper.
       - name: Notariser le dmg
@@ -134,6 +165,13 @@ jobs:
         with:
           name: mdbase-mac
           path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+      # Ce que l'app installée télécharge pour se remplacer.
+      - uses: actions/upload-artifact@v4
+        if: env.MAJ == 'true'
+        with:
+          name: mdbase-mac-maj
+          path: src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz*
           if-no-files-found: error
 
   # Release : noms de fichiers fixes, pour un lien stable vers la dernière version (releases/latest/download/…).
@@ -155,5 +193,8 @@ jobs:
           cp paquets/mdbase-windows/*-setup.exe mdbase-windows-installeur.exe
           cp paquets/mdbase-windows-portable/mdbase.exe mdbase-windows-portable.exe
           cp paquets/mdbase-mac/*.dmg mdbase-mac.dmg
-          gh release create "$GITHUB_REF_NAME" mdbase-windows-installeur.exe mdbase-windows-portable.exe mdbase-mac.dmg \
+          cp paquets/mdbase-mac-maj/*.app.tar.gz mdbase-mac.app.tar.gz
+          node .github/derniere-version.mjs "$v" "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" \
+            paquets/mdbase-mac-maj/*.app.tar.gz.sig paquets/mdbase-windows/*-setup.exe.sig
+          gh release create "$GITHUB_REF_NAME" mdbase-windows-installeur.exe mdbase-windows-portable.exe mdbase-mac.dmg mdbase-mac.app.tar.gz latest.json \
             --title "mdbase $v, app de bureau Windows et Mac" --notes-file .github/release-bureau.md
