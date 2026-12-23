@@ -280,7 +280,8 @@ function GroupesOu({ schema, groupes, retirer }: { schema: Schema; groupes: Filt
   )
 }
 
-function Panneau({ icone, libelle, actif, large, children }: { icone: LucideIcon; libelle: string; actif: boolean; large?: boolean; children: ReactNode }) {
+/** Bouton d'une barre d'outils qui ouvre son panneau de réglages. */
+export function Panneau({ icone, libelle, actif, large, children }: { icone: LucideIcon; libelle: string; actif: boolean; large?: boolean; children: ReactNode }) {
   const [ouvert, setOuvert] = useState(false)
   const ancre = useRef<HTMLButtonElement>(null)
   return (

@@ -2,8 +2,10 @@ import type { LigneChargee } from './base'
 import type { DepotBase } from './depot-base'
 import type { EtatEspace } from './depot-espace'
 import type { ConfigTaches } from './espace-config'
+import { trier } from './filtres'
 import { colonne as colonneDe, type Colonne, type ColonneRelation } from './schema'
 import type { Valeur } from './valeurs'
+import type { VueTaches } from './vue-taches'
 
 // Base des tâches (spec §9 « Base des tâches ») : une base de l'espace dont
 // chaque ligne est une tâche. La clé `taches` de `_espace.yaml` la désigne ;
@@ -18,6 +20,8 @@ export type BaseTaches = {
   echeance?: Colonne
   /** Auto-relation, côté qui liste les sous-tâches d'une tâche. */
   sousTaches?: ColonneRelation
+  /** Présentation réglée : filtres, tris, groupement (vide par défaut). */
+  vue: VueTaches
 }
 
 export type ResolutionTaches = { ok: true; taches: BaseTaches } | { ok: false; erreur: string }
@@ -42,7 +46,7 @@ export function resoudreBaseTaches(etat: Pick<EtatEspace, 'bases'>, config: Conf
   if (config.sous_taches && (sousTaches?.type !== 'relation' || sousTaches.cible !== config.base)) return { ok: false, erreur: `La colonne « ${config.sous_taches} » doit être une relation de la base vers elle-même` }
   return {
     ok: true,
-    taches: { base: config.base, depot, fait: fait as BaseTaches['fait'], terminees, ...(echeance && { echeance }), ...(sousTaches?.type === 'relation' && { sousTaches }) },
+    taches: { base: config.base, depot, fait: fait as BaseTaches['fait'], terminees, vue: config.vue ?? {}, ...(echeance && { echeance }), ...(sousTaches?.type === 'relation' && { sousTaches }) },
   }
 }
 
@@ -72,8 +76,10 @@ export function echeanceDe(t: BaseTaches, l: LigneChargee): string | null {
   return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null
 }
 
-/** Par échéance (la plus proche d'abord), puis celles sans échéance, dans l'ordre reçu. */
+/** Selon les tris réglés ; sinon par échéance (la plus proche d'abord), puis celles sans échéance, dans l'ordre reçu. */
 export function trierTaches(t: BaseTaches, lignes: readonly LigneChargee[]): LigneChargee[] {
+  const tris = (t.vue.tris ?? []).filter((x) => colonneDe(t.depot.schema, x.colonne))
+  if (tris.length > 0) return trier(lignes, t.depot.schema, tris)
   return lignes
     .map((l, i) => ({ l, i, e: echeanceDe(t, l) }))
     .sort((a, b) => (a.e === b.e ? a.i - b.i : a.e === null ? 1 : b.e === null ? -1 : a.e < b.e ? -1 : 1))

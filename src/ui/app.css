@@ -610,6 +610,17 @@ button:hover { background: var(--survol); }
 .toutes-taches { max-width: 46rem; overflow-y: auto; padding-bottom: 3rem; }
 .toutes-taches h1 { font-size: 1.9rem; margin: 0 0 0.75rem; }
 .barre-taches { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+/* Avec une base des tâches : présentation, échéance, filtres, tris, options */
+.outils-taches { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: -0.35rem 0 1rem; }
+.toutes-taches.en-kanban { max-width: none; }
+.toutes-taches.en-kanban .kanban { flex: none; overflow-x: auto; overflow-y: hidden; }
+.groupe-taches { display: flex; flex-direction: column; gap: 2px; }
+.groupe-taches + .groupe-taches { margin-top: 0.5rem; }
+.groupe-taches h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 6px; font-size: 0.9em; font-weight: 600; }
+.champ-tache { flex: none; align-self: center; font-size: 0.95em; }
+.champ-tache:empty { display: none; }
+.champ-tache .cellule { min-height: 0; padding: 0; width: auto; cursor: pointer; }
+.cases-cachees { font-size: 0.85em; margin: 0; }
 .recherche-taches { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--discret); }
 .recherche-taches input { width: 16rem; }
 .taches-base { margin-bottom: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; }

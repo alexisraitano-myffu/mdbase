@@ -160,6 +160,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - `decrire_espace` : groupes de la barre latérale, nombre de lignes par base, nombre d'éléments de l'inbox.
 - Menu d'une colonne à choix, « Options » : renommer une option, avec le nombre de lignes réécrites, les réglages qui suivent et ce qui reste à corriger à la main.
 - Panneau Documents : ajouter un fichier sans passer par l'inbox, et corriger le titre, la date et les lignes concernées d'un document.
+- « Toutes les tâches », avec une base des tâches : liste ou kanban, filtre par échéance, filtres et tris, groupement (par colonne ou par échéance) et champs affichés, enregistrés dans `_espace.yaml`. Une page s'ouvre à droite sans quitter la liste.
 
 ### Changed
 - Une base Jira neuve écrit ses colonnes une par ligne dans `_schema.yaml` (elles étaient toutes sur une seule ligne).
