@@ -1,6 +1,6 @@
 import type { DepotEspace } from '../depot-espace'
 import type { AppelOutil, MessageIA, ModeleIA, RequeteIA } from './modele'
-import { CONSIGNE_INBOX, decrireInbox, DOCUMENTS_LISTES, estLectureDocument, lireDocuments, OUTILS_DOCUMENTS, OUTILS_INBOX, type ActionConnaissance, type Connaissance, type Incoherence } from './connaissance'
+import { CONSIGNE_INBOX, decrireInbox, DOCUMENTS_LISTES, estLectureDocument, estLectureInbox, LIRE_INBOX, lireDocuments, lireInbox, OUTILS_DOCUMENTS, OUTILS_INBOX, type ActionConnaissance, type Connaissance, type Incoherence } from './connaissance'
 import type { SessionSql } from '../bi/calcul'
 import { verifierAnalyse } from './analyse'
 import { estLecture, lireTout, OUTILS_LECTURE } from './lecture'
@@ -118,7 +118,7 @@ export async function proposer(modele: ModeleIA, espace: DepotEspace, demande: s
   const contexte = decrireEspace(espace.etat(), { ...o, candidats: espace.candidats(demande), memoire: assistant.memoire, skills: assistant.skills })
   const savoir = o.contexte === false ? '' : decrireConnaissance(connaissance)
   const inbox = o.inbox ? connaissance.inbox.filter((e) => o.inbox!.includes(e.id)) : []
-  const outils = [...OUTILS_LECTURE, ...(o.contexte !== false && connaissance.documents.length > 0 ? OUTILS_DOCUMENTS : []), ...(o.wiki ? OUTILS_WIKI_LECTURE : []), ...OUTILS, ...(o.wiki ? OUTILS_WIKI : []), ...(inbox.length > 0 ? OUTILS_INBOX : [])]
+  const outils = [...OUTILS_LECTURE, ...(connaissance.inbox.length > 0 ? [LIRE_INBOX] : []), ...(o.contexte !== false && connaissance.documents.length > 0 ? OUTILS_DOCUMENTS : []), ...(o.wiki ? OUTILS_WIKI_LECTURE : []), ...OUTILS, ...(o.wiki ? OUTILS_WIKI : []), ...(inbox.length > 0 ? OUTILS_INBOX : [])]
   const messages: MessageIA[] = [
     { role: 'system', contenu: [CONSIGNE, savoir, contexte, o.wiki ? decrireWiki(espace.etat().wiki.pages.length) : ''].filter(Boolean).join('\n\n') },
     ...(o.historique ?? []).slice(-ECHANGES_MAX).flatMap((e, i, liste) => rejouer(e, i >= liste.length - ECHANGES_DETAILLES)),
@@ -140,7 +140,7 @@ export async function proposer(modele: ModeleIA, espace: DepotEspace, demande: s
       messages.push({ role: 'user', contenu: 'Ta réponse a été coupée : trop longue. Rien n’a été appliqué. Renvoie-la en plus court : moins de texte, des appels groupés (plusieurs lignes par appel, des filtres plutôt que des listes d’ids).' })
       continue
     }
-    const estLu = (a: AppelOutil) => estLecture(a) || estLectureDocument(a)
+    const estLu = (a: AppelOutil) => estLecture(a) || estLectureDocument(a) || estLectureInbox(a)
     const aLire = reponse.appels.filter(estLu)
     if (aLire.length > 0 && lectures < LECTURES_MAX) {
       lectures++
@@ -155,7 +155,9 @@ export async function proposer(modele: ModeleIA, espace: DepotEspace, demande: s
             ? await lireTout(etat, appel, { aujourdhui: o.aujourdhui, ...(o.sql && { sql: o.sql }) })
             : estLectureDocument(appel)
               ? lireDocuments(connaissance.documents, appel)
-              : 'Pas retenu : propose les modifications dans une réponse sans lecture, une fois tes lectures finies.',
+              : estLectureInbox(appel)
+                ? lireInbox(connaissance.inbox, appel)
+                : 'Pas retenu : propose les modifications dans une réponse sans lecture, une fois tes lectures finies.',
         })
       }
       continue

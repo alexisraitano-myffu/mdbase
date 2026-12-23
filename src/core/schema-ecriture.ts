@@ -29,6 +29,8 @@ export type OperationSchema =
   /** Remplace des propriétés d'une colonne (config d'un rollup…) ; `undefined` retire la propriété. */
   | { type: 'modifier_colonne'; cle: string; proprietes: Record<string, unknown> }
   /** Une relation devient une colonne texte (sa base cible est supprimée, spec §5). */
+  /** Passe une colonne en choix (unique ou multiple) ; `options` : à écrire, absentes si la colonne les a déjà. */
+  | { type: 'type_choix'; cle: string; vers: 'select' | 'multiselect'; options?: Option[] }
   | { type: 'relation_en_texte'; cle: string }
 
 export class ErreurSchema extends Error {
@@ -128,6 +130,18 @@ export function modifierSchema(texte: string, op: OperationSchema): string {
         if (k === 'cle' || k === 'type') throw new ErreurSchema(`La propriété « ${k} » d'une colonne ne change pas`)
         if (v === undefined) c.delete(k)
         else c.set(k, doc.createNode(v, { flow: true }))
+      }
+      break
+    }
+    case 'type_choix': {
+      const c = trouverColonne(doc, op.cle)
+      c.set('type', op.vers)
+      if (op.options) {
+        const options = doc.createNode(op.options) as YAMLSeq
+        for (const o of options.items) if (isMap(o)) o.flow = true
+        // Une colonne écrite sur une ligne le resterait avec toutes ses options : une par ligne.
+        c.flow = false
+        c.set('options', options)
       }
       break
     }

@@ -342,6 +342,35 @@ describe('assistant : structure', () => {
     await refuse({ colonne: 'titre', option: 'A', nom: 'B' }).toThrow(/pas une colonne à choix/)
   })
 
+  it('changer le type d’une colonne : aperçu, puis les valeurs des appels voisins prennent la bonne forme', async () => {
+    const { a, espace, ecrire } = await ouvrir()
+    const p = await plan(
+      espace,
+      appel('modifier_lignes', { base: 'taches', lignes: ['t0000003'], valeurs: { statut: 'Terminé' } }),
+      appel('changer_type_colonne', { base: 'taches', colonne: 'Statut', type: 'multiselect' }),
+      appel('modifier_lignes', { base: 'taches', lignes: ['t0000001'], valeurs: { statut: ['À faire', 'Terminé'] } }),
+    )
+    expect(resumerPlan(p)).toContain('Passer la colonne « Statut » (Tâches) de choix à choix multiple : 2 lignes gardent leur valeur ; filtres adaptés : rollup « Tâches ouvertes » de Projets')
+    await appliquerPlan(espace, p)
+    await ecrire()
+    const lignes = espace.etat().bases.get('taches')!.depot!.lignes()
+    expect(lignes.map((l) => l.cellules.statut)).toEqual([['À faire', 'Terminé'], ['Terminé'], ['Terminé']].map((valeur) => ({ etat: 'ok', valeur })))
+    expect(await a.lire('taches/_schema.yaml')).toContain('type: multiselect')
+  })
+
+  it('texte devenu choix : une valeur écrite par un appel d’avant devient une option', async () => {
+    const { espace, ecrire } = await ouvrir()
+    await espace.ajouterColonne('taches', 'Responsable', 'text')
+    const p = await plan(
+      espace,
+      appel('modifier_lignes', { base: 'taches', lignes: ['t0000001'], valeurs: { responsable: 'Paul' } }),
+      appel('changer_type_colonne', { base: 'taches', colonne: 'responsable', type: 'select' }),
+    )
+    await appliquerPlan(espace, p)
+    await ecrire()
+    expect(espace.etat().bases.get('taches')!.depot!.lignes()[0]!.cellules.responsable).toEqual({ etat: 'ok', valeur: 'Paul' })
+  })
+
   it('ranger une base dans un groupe, créé s’il manque, puis la sortir', async () => {
     const { a, espace, ecrire } = await ouvrir()
     const p = await plan(espace, appel('placer_base', { base: 'Tâches', groupe: 'Suivi' }), appel('placer_base', { base: 'projets', groupe: 'suivi' }))

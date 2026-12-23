@@ -198,7 +198,7 @@ describe('proposer', () => {
       'ecrire_contenu',
       'ajouter_remarque',
       'creer_base',
-      'ajouter_colonnes', 'ajouter_options', 'retirer_option', 'renommer_option',
+      'ajouter_colonnes', 'ajouter_options', 'retirer_option', 'renommer_option', 'changer_type_colonne',
       'renommer_colonne',
       'supprimer_colonne',
       'creer_vue',

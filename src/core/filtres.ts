@@ -110,7 +110,7 @@ export function correspond(ligne: LigneChargee, schema: Schema, f: Filtre, ctx: 
 /** Valeurs choisies d'un `parmi` / `pas_parmi` ; une valeur seule (pastille d'avant) vaut une liste d'un élément. */
 const choisies = (f: Filtre): string[] => (Array.isArray(f.valeur) ? f.valeur.map(String) : f.valeur === undefined || f.valeur === '' ? [] : [String(f.valeur)])
 
-function comparerTexte(v: string, f: Filtre): boolean {
+export function comparerTexte(v: string, f: Filtre): boolean {
   const a = normaliser(v)
   const b = normaliser(String(f.valeur ?? ''))
   switch (f.operateur) {

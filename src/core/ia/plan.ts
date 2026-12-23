@@ -203,7 +203,7 @@ function creer(etat: EtatEspace, args: Record<string, unknown>): Operation {
  * les bases et colonnes que les précédents créent.
  */
 /** Outils qui écrivent dans les lignes ou le schéma d'une base existante. */
-const ECRITURES_DE_BASE = new Set(['modifier_lignes', 'creer_lignes', 'supprimer_lignes', 'ecrire_contenu', 'ajouter_remarque', 'ajouter_colonnes', 'ajouter_options', 'retirer_option', 'renommer_option', 'renommer_colonne', 'supprimer_colonne'])
+const ECRITURES_DE_BASE = new Set(['modifier_lignes', 'creer_lignes', 'supprimer_lignes', 'ecrire_contenu', 'ajouter_remarque', 'ajouter_colonnes', 'ajouter_options', 'retirer_option', 'renommer_option', 'changer_type_colonne', 'renommer_colonne', 'supprimer_colonne'])
 
 export function validerAppel(espace: EtatEspace | Brouillon, appel: AppelOutil, ctx: Contexte, assistant: Assistant = { memoire: [], skills: [] }): AppelValide {
   const brouillon = espace instanceof Brouillon ? espace : new Brouillon(espace)
@@ -293,18 +293,24 @@ export async function appliquerPlan(espace: DepotEspace, plan: Plan, maintenant 
     for (const l of op.lignes) {
       // Les clés prévues à la validation suivent celles obtenues pour les colonnes créées par le plan,
       // et les relations vers une ligne créée par le plan, son id réel.
-      const valeurs = Object.fromEntries(
-        Object.entries(l.valeurs).map(([cle, v]) => {
+      const valeurs: Modifications = Object.fromEntries(
+        Object.entries(l.valeurs).map(([cle, v]): [string, Valeur | undefined] => {
           const reelle = corr.cle(op.base, cle)
           const c = depot.schema.colonnes.find((x) => x.cle === reelle)
           if (c?.type === 'relation' && Array.isArray(v)) return [reelle, corr.liens(v.map(String))]
           if (c?.type === 'select' || c?.type === 'multiselect') {
             const label = (x: string) => (c.options.some((o) => o.label === x) ? x : corr.option(op.base, cle, x))
-            return [reelle, Array.isArray(v) ? v.map((x) => label(String(x))) : typeof v === 'string' ? label(v) : v]
+            if (v === undefined) return [reelle, v]
+            const labels = (Array.isArray(v) ? v : [v]).map((x) => label(String(x)))
+            return [reelle, c.type === 'select' ? labels[0] : labels]
           }
           return [reelle, v]
         }),
       )
+      for (const [cle, v] of Object.entries(valeurs)) {
+        if (!corr.typeChange(op.base, cle) || v === undefined) continue
+        for (const x of Array.isArray(v) ? v : [v]) await espace.ajouterOption(base, cle, String(x))
+      }
       if (op.type === 'creer') {
         const rang = creees.get(op.base) ?? 0
         creees.set(op.base, rang + 1)

@@ -276,6 +276,14 @@ function Espace({ nom, espace, changer, surveiller }: ProprietesEspace) {
   useAppliquerAffichage()
   useOuvertureMagasin(useCallback(() => setFenetreModules(true), []))
   useSynchroJiraBureau(espace, BUREAU && modules.jira)
+
+  // La conversation vit ici, pas dans le panneau : le fermer n'arrête pas une demande en cours.
+  const sessionIA = useMemo(() => new SessionAssistant(espace, nom), [espace, nom])
+  useEffect(() => () => sessionIA.arreter(), [sessionIA])
+  const inbox = useInbox(espace, sessionIA)
+  const documents = useDocuments(espace, sessionIA)
+  const { relire: relireInbox } = inbox
+  const { relire: relireDocuments } = documents
   // Claude (MCP) : l'app répond aux messages relayés par `mdbase --mcp`, sur l'espace ouvert.
   useEffect(() => {
     if (!modules.mcp) return
@@ -283,19 +291,14 @@ function Espace({ nom, espace, changer, surveiller }: ProprietesEspace) {
     let fini = false
     void getVersion().then((version) => {
       if (fini) return
-      arret = ecouterMcp(serveurMcp(espace, { version, aujourdhui, sql: sessionSql, wiki: () => wikiActif(espace.etat()) }))
+      arret = ecouterMcp(serveurMcp(espace, { version, aujourdhui, sql: sessionSql, wiki: () => wikiActif(espace.etat()), apres: () => (relireInbox(), relireDocuments()) }))
     })
     return () => {
       fini = true
       arret?.()
     }
-  }, [espace, modules.mcp])
+  }, [espace, modules.mcp, relireInbox, relireDocuments])
 
-  // La conversation vit ici, pas dans le panneau : le fermer n'arrête pas une demande en cours.
-  const sessionIA = useMemo(() => new SessionAssistant(espace, nom), [espace, nom])
-  useEffect(() => () => sessionIA.arreter(), [sessionIA])
-  const inbox = useInbox(espace, sessionIA)
-  const documents = useDocuments(espace, sessionIA)
   /** Ctrl+J et le bouton de la barre latérale : ouvre ou ferme le panneau (ou l'activation, la première fois). */
   const basculerAssistant = useCallback(() => {
     if (lireReglages().actif) setPanneau((o) => (o === 'ia' ? null : 'ia'))

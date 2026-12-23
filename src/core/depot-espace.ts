@@ -32,6 +32,8 @@ import { MemoireAssistant } from './ia/memoire'
 import { ErreurEcriture, type Modifications } from './ligne'
 import type { Valeur } from './valeurs'
 import { suiteRenommage } from './renommer-option'
+import type { SuiteReglages } from './reglages-suivis'
+import { preparerType, type TypeChangeable } from './type-colonne'
 import { CALCULS, colonne, estObjet, estSaisie, lireSchema, nomSource, type Calcul, type Colonne, type ColonneHorodatage, type ColonneRelation, type Option, type Schema, type Source } from './schema'
 import { dashboardBurndown } from './jira/burndown'
 import { FICHIER_SYNCHRO, lireEtatSynchro, type EtatSynchro } from './jira/synchro'
@@ -1051,14 +1053,7 @@ export class DepotEspace {
       if (!c.options.some((o) => o.label === label)) throw new ErreurSchema(`Option introuvable : ${label}`)
       if (nouveau.trim() === '') throw new ErreurSchema('Une option a besoin d’un libellé')
       if (c.options.some((o) => o.label === nouveau)) throw new ErreurSchema(`Une option « ${nouveau} » existe déjà`)
-      const suite = suiteRenommage(
-        {
-          bases: [...this.bases.values()].flatMap((b) => (b.depot ? [{ id: b.id, schema: b.depot.schema, vues: b.vues, pages: b.pages }] : [])),
-          dashboards: [...this.dashboards.values()],
-          taches: this.config.taches,
-        },
-        { base, cle, ancien: label, nouveau },
-      )
+      const suite = suiteRenommage(this.sourceReglages(), { base, cle, ancien: label, nouveau })
       const changements = new Map<string, Valeur | undefined>()
       for (const l of this.depot(base).lignes()) {
         const v = l.cellules[cle]
@@ -1069,22 +1064,69 @@ export class DepotEspace {
       }
       const n = await this.depot(base).remplacerValeurs(cle, changements)
       await this.modifierSchema(base, { type: 'renommer_option', cle, label, nouveau })
-      for (const r of suite.rollups) await this.modifierSchema(r.base, { type: 'modifier_colonne', cle: r.cle, proprietes: { filtre: r.filtre } })
-      for (const v of suite.vues) await this.ecrireVue(v.base, v.id, v.modifs)
-      for (const p of suite.pages) {
-        this.remplacerPages(p.base, (pages) => pages.map((x) => (x.id === p.id ? avecModifs(x, p.modifs) : x)))
-        await this.ecrireMiseEnPage(p.base, p.id, p.modifs)
-      }
-      for (const d of suite.dashboards) {
-        const chemin = cheminDashboard(d.id)
-        const texte = d.operations.reduce(modifierDashboard, await this.adaptateur.lire(chemin))
-        await this.adaptateur.ecrire(chemin, texte)
-        this.dashboards.set(d.id, { id: d.id, ...lireDashboard(texte, d.id) })
-      }
+      await this.appliquerSuite(suite)
       if (suite.taches) await this.modifierEspace({ type: 'regler_taches', taches: suite.taches })
       this.publier()
       return n
     })
+  }
+
+  /**
+   * Passe une colonne texte ou à choix en choix unique ou multiple, sans perdre
+   * de valeur (spec §3, `preparerType` refuse le reste). Le schéma d'abord : une
+   * ligne pas encore réécrite garde sa valeur dans son fichier. Seules les
+   * lignes que le nouveau type ne sait pas lire telles quelles sont réécrites,
+   * hors annulation ; renvoie leur nombre.
+   */
+  changerType(base: string, cle: string, vers: TypeChangeable, separateur?: string): Promise<number> {
+    return this.enFile(async () => {
+      this.refuserSiSynchronisee(base)
+      const depot = this.depot(base)
+      await depot.vider()
+      const { creees, valeurs, suite } = preparerType(this.sourceReglages(), depot.lignes(), { base, cle, vers, ...(separateur !== undefined && { separateur }) })
+      const etaitTexte = colonne(this.schema(base), cle)?.type === 'text'
+      await this.modifierSchema(base, { type: 'type_choix', cle, vers, ...(etaitTexte && { options: creees }) })
+      const aReecrire = new Map<string, Valeur | undefined>()
+      for (const l of depot.lignes()) {
+        if (!valeurs.has(l.id)) continue
+        const v = l.cellules[cle]
+        const voulue = valeurs.get(l.id)
+        if (v?.etat !== 'ok' || JSON.stringify(v.valeur) !== JSON.stringify(voulue)) aReecrire.set(l.id, voulue)
+      }
+      const n = await depot.remplacerValeurs(cle, aReecrire)
+      await this.appliquerSuite(suite)
+      this.publier()
+      return n
+    })
+  }
+
+  /** Date et heure `AAAA-MM-JJTHH:mm` ; minuit du jour sans horloge injectée. */
+  maintenant(): string {
+    return this.options.maintenant?.() ?? `${this.options.aujourdhui()}T00:00`
+  }
+
+  private sourceReglages() {
+    return {
+      bases: [...this.bases.values()].flatMap((b) => (b.depot ? [{ id: b.id, schema: b.depot.schema, vues: b.vues, pages: b.pages }] : [])),
+      dashboards: [...this.dashboards.values()],
+      taches: this.config.taches,
+    }
+  }
+
+  /** Écrit les réglages qui suivent un changement d'option ou de type, depuis une opération déjà dans la file. */
+  private async appliquerSuite(suite: SuiteReglages): Promise<void> {
+    for (const r of suite.rollups) await this.modifierSchema(r.base, { type: 'modifier_colonne', cle: r.cle, proprietes: { filtre: r.filtre } })
+    for (const v of suite.vues) await this.ecrireVue(v.base, v.id, v.modifs)
+    for (const p of suite.pages) {
+      this.remplacerPages(p.base, (pages) => pages.map((x) => (x.id === p.id ? avecModifs(x, p.modifs) : x)))
+      await this.ecrireMiseEnPage(p.base, p.id, p.modifs)
+    }
+    for (const d of suite.dashboards) {
+      const chemin = cheminDashboard(d.id)
+      const texte = d.operations.reduce(modifierDashboard, await this.adaptateur.lire(chemin))
+      await this.adaptateur.ecrire(chemin, texte)
+      this.dashboards.set(d.id, { id: d.id, ...lireDashboard(texte, d.id) })
+    }
   }
 
   /** Change la relation, la colonne remontée ou le calcul d'un rollup ; refusé s'il créerait une boucle. */
@@ -1588,7 +1630,9 @@ export class DepotEspace {
       if (c.type === 'cellule') {
         const col = colonne(depot.schema, c.cle)
         if (!ligne || !col || !estSaisie(col)) return
-        depot.modifier(ligne.chemin, c.cle, c.avant)
+        // La colonne a pu passer d'un choix unique à multiple (ou l'inverse) depuis : la valeur d'avant prend sa forme.
+        const avant = col.type === 'multiselect' && typeof c.avant === 'string' ? [c.avant] : col.type === 'select' && Array.isArray(c.avant) ? c.avant[0] : c.avant
+        depot.modifier(ligne.chemin, c.cle, avant)
         if (c.cle === depot.schema.champTitre) await depot.renommerSelonTitre(ligne.chemin)
       } else if (c.type === 'corps') {
         if (ligne) depot.modifierCorps(ligne.chemin, c.avant)

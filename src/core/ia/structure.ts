@@ -11,8 +11,9 @@ import { lireBlocAnalyseIA, lireCouleursIA, lireEtatsIA, lireModifsAnalyse, lire
 import { cleColonne, idBase } from '../identifiants'
 import { COULEURS } from '../couleurs'
 import { CALCULS, estObjet, lireSchema, natureDe, TYPES_HORODATAGE, type Calcul, type Colonne, type Option, type Schema } from '../schema'
-import { nouveauSchema } from '../schema-ecriture'
+import { ErreurSchema, nouveauSchema } from '../schema-ecriture'
 import { suiteRenommage } from '../renommer-option'
+import { preparerType, type TypeChangeable } from '../type-colonne'
 import type { Valeur } from '../valeurs'
 import { PROFONDEUR_MAX, type Bande, type Filtre, type FiltreRapide, type ModificationVue, type Niveau, type Tri, type TypeVue, type Vue } from '../vue'
 import { insererRemarque } from './connaissance'
@@ -120,6 +121,7 @@ export type ActionStructure =
   | { type: 'retirer_option'; base: string; nomBase: string; cle: string; nomColonne: string; option: string; remplacement?: string; lignes: number }
   /** `suivis` : réglages qui citent l'option et suivent ; `aVerifier` : texte libre (formules, SQL) à relire. */
   | { type: 'renommer_option'; base: string; nomBase: string; cle: string; nomColonne: string; option: string; nouveau: string; lignes: number; suivis: string[]; aVerifier: string[] }
+  | { type: 'changer_type'; base: string; nomBase: string; cle: string; nom: string; de: Colonne['type']; vers: TypeChangeable; separateur?: string; creees: string[]; lignes: number; suivis: string[] }
   | { type: 'supprimer_colonne'; base: string; nomBase: string; cle: string; nom: string; remplies: number }
   | { type: 'creer_vue'; base: string; nomBase: string; id: string; nom: string; genre: TypeVue; reglages: ModificationVue }
   | { type: 'modifier_vue'; base: string; nomBase: string; vue: string; nomVue: string; reglages: ModificationVue }
@@ -661,6 +663,11 @@ function lireOperation(b: Brouillon, d: Dashboard, brut: unknown): { ops: { op: 
 
 export const TYPES_OPERATION = ['renommer', 'ajouter_bloc', 'deplacer_bloc', 'remplacer_bloc', 'deplacer_rangee', 'hauteur', 'largeurs', 'modifier_vue', 'filtres', 'modifier_bloc', 'requete', 'parametres', 'valeur_parametre', 'couleurs', 'etat'] as const
 
+const sourceReglages = (b: Brouillon) => {
+  const etat = b.etat()
+  return { bases: [...b.bases.values()].map((x) => ({ ...x, pages: etat.bases.get(x.id)?.pages ?? [] })), dashboards: b.dashboards, taches: etat.taches }
+}
+
 /** Valide un appel d'outil de structure ; `null` si l'outil n'en est pas un. */
 export function validerStructure(b: Brouillon, nom: string, args: Record<string, unknown>, ctx: Contexte): { structure: ActionStructure[] } | { suite: ActionSuite } | null {
   switch (nom) {
@@ -730,9 +737,8 @@ export function validerStructure(b: Brouillon, nom: string, args: Record<string,
       if (nouveau === option.label) erreur(`l'option s'appelle déjà « ${nouveau} »`)
       const autre = c.options.find((o) => o !== option && normaliser(o.label) === normaliser(nouveau))
       if (autre) erreur(`une option « ${autre.label} » existe déjà dans « ${c.nom} » : pour fusionner les deux, utilise retirer_option avec remplacer_par`)
-      const etat = b.etat()
       const { suivis, aVerifier } = suiteRenommage(
-        { bases: [...b.bases.values()].map((x) => ({ ...x, pages: etat.bases.get(x.id)?.pages ?? [] })), dashboards: b.dashboards, taches: etat.taches },
+        sourceReglages(b),
         { base: bb.id, cle: c.cle, ancien: option.label, nouveau },
       )
       const label = (v: unknown) => (v === option.label ? nouveau : v)
@@ -746,6 +752,27 @@ export function validerStructure(b: Brouillon, nom: string, args: Record<string,
       const schema = { ...bb.schema, colonnes: bb.schema.colonnes.map((x) => (x.cle === c.cle ? { ...c, options: c.options.map((o) => (o === option ? { ...o, label: nouveau } : o)) } : x)) }
       b.bases.set(bb.id, { ...bb, schema, lignes })
       return { structure: [{ type: 'renommer_option', base: bb.id, nomBase: bb.schema.nom, cle: c.cle, nomColonne: c.nom, option: option.label, nouveau, lignes: n, suivis, aVerifier }] }
+    }
+    case 'changer_type_colonne': {
+      const bb = b.base(args.base)
+      const c = trouverColonne(bb.schema, args.colonne)
+      const vers = args.type
+      if (vers !== 'select' && vers !== 'multiselect') return erreur(`type : select ou multiselect attendu, reçu ${JSON.stringify(vers)}`)
+      const separateur = args.separateur === undefined || args.separateur === null ? undefined : String(args.separateur)
+      try {
+        const r = preparerType(sourceReglages(b), bb.lignes, { base: bb.id, cle: c.cle, vers, ...(separateur !== undefined && { separateur }) })
+        const lignes = bb.lignes.map((l) => {
+          if (!r.valeurs.has(l.id)) return l
+          const { [c.cle]: _, ...cellules } = l.cellules
+          const valeur = r.valeurs.get(l.id)
+          return { ...l, cellules: valeur === undefined ? cellules : { ...cellules, [c.cle]: { etat: 'ok', valeur } as const } }
+        })
+        b.bases.set(bb.id, { ...bb, lignes, schema: { ...bb.schema, colonnes: bb.schema.colonnes.map((x) => (x.cle === c.cle ? r.colonne : x)) } })
+        return { structure: [{ type: 'changer_type', base: bb.id, nomBase: bb.schema.nom, cle: c.cle, nom: c.nom, de: c.type, vers, ...(separateur !== undefined && { separateur }), creees: r.creees.map((o) => o.label), lignes: r.valeurs.size, suivis: r.suite.suivis }] }
+      } catch (e) {
+        if (e instanceof ErreurSchema) return erreur(e.message)
+        throw e
+      }
     }
     case 'supprimer_colonne': {
       const bb = b.base(args.base)
@@ -975,6 +1002,14 @@ export function decrireAction(a: ActionStructure | ActionSuite): { texte: string
       ]
       return { texte: `Renommer l'option « ${a.option} » de « ${a.nomColonne} » (${a.nomBase}) en « ${a.nouveau} » : ${effet.join(' ; ')}`, danger: false }
     }
+    case 'changer_type': {
+      const effet = [
+        a.lignes === 0 ? 'aucune ligne remplie' : `${pluriel(a.lignes, 'ligne')} ${a.lignes > 1 ? 'gardent leur' : 'garde sa'} valeur`,
+        ...(a.creees.length > 0 ? [`options créées : ${a.creees.join(', ')}`] : []),
+        ...(a.suivis.length > 0 ? [`filtres adaptés : ${a.suivis.join(', ')}`] : []),
+      ]
+      return { texte: `Passer la colonne « ${a.nom} » (${a.nomBase}) de ${NOMS_TYPES[a.de]} à ${NOMS_TYPES[a.vers]} : ${effet.join(' ; ')}`, danger: false }
+    }
     case 'renommer_colonne':
       return { texte: `Renommer la colonne « ${a.ancien} » en « ${a.nom} » dans ${a.nomBase}`, danger: false }
     case 'supprimer_colonne':
@@ -1035,6 +1070,10 @@ export class Correspondances {
   noterBase = (prevu: string, reel: string) => void this.bases.set(prevu, reel)
   noterCle = (base: string, prevue: string, reelle: string) => void this.cles.set(`${base}\u0000${prevue}`, reelle)
   noterVue = (base: string, prevue: string, reelle: string) => void this.vues.set(`${base}\u0000${prevue}`, reelle)
+  private readonly types = new Set<string>()
+  /** Colonne dont le plan a changé le type : une valeur validée avant peut manquer à ses options. */
+  noterType = (base: string, cle: string) => void this.types.add(`${base}\u0000${cle}`)
+  typeChange = (base: string, cle: string) => this.types.has(`${base}\u0000${cle}`)
   private readonly options: { base: string; cle: string; ancien: string; nouveau: string }[] = []
   noterOption = (base: string, cle: string, ancien: string, nouveau: string) => void this.options.push({ base, cle, ancien, nouveau })
   /** Libellé d'une option après les renommages du plan : une valeur validée avant l'un d'eux porte encore l'ancien. */
@@ -1161,6 +1200,10 @@ export async function appliquerStructure(espace: DepotEspace, actions: readonly 
       case 'renommer_option':
         await espace.renommerOption(corr.base(a.base), corr.cle(a.base, a.cle), a.option, a.nouveau)
         corr.noterOption(a.base, a.cle, a.option, a.nouveau)
+        break
+      case 'changer_type':
+        await espace.changerType(corr.base(a.base), corr.cle(a.base, a.cle), a.vers, a.separateur)
+        corr.noterType(a.base, a.cle)
         break
       case 'renommer_colonne':
         await espace.renommerColonne(corr.base(a.base), corr.cle(a.base, a.cle), a.nom)
