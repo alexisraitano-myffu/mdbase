@@ -26,6 +26,7 @@ reqwest = { version = "0.12", features = ["blocking"] }
 tiny_http = "0.12"
 getrandom = "0.3"
 keyring = { version = "3", features = ["windows-native", "apple-native"] }
+tauri-plugin-updater = "2"
 
 [dev-dependencies]
 tempfile = "3"

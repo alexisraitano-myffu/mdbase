@@ -47,6 +47,8 @@ export class DepotBase {
   private readonly abonnes = new Set<() => void>()
   private instantane: readonly LigneChargee[] = []
   private erreurCourante: string | null = null
+  /** Écritures refusées depuis l'ouverture. */
+  private refus = 0
   /** Change à chaque opération sur un fichier : un rafraîchissement lu pendant l'une d'elles est jeté. */
   private generation = 0
 
@@ -69,6 +71,7 @@ export class DepotBase {
   lignes = (): readonly LigneChargee[] => this.instantane
 
   erreur = (): string | null => this.erreurCourante
+  echecs = (): number => this.refus
 
   abonner = (fn: () => void): (() => void) => {
     this.abonnes.add(fn)
@@ -418,6 +421,7 @@ export class DepotBase {
       try {
         await operation()
       } catch (e) {
+        this.refus++
         this.erreurCourante = `${entree.persistee.chemin} : ${e instanceof Error ? e.message : String(e)}`
       }
       this.generation++

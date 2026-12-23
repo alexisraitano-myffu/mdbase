@@ -194,6 +194,14 @@ export class DepotEspace {
     await Promise.all([...[...this.bases.values()].map((b) => b.depot?.vider()), this.wiki.vider()])
   }
 
+  /** Écrit ce qui est en attente, avant un redémarrage de l'app : lève l'erreur si une de ces écritures est refusée. */
+  async toutEcrire(): Promise<void> {
+    const depots = [...[...this.bases.values()].flatMap((b) => b.depot ?? []), this.wiki].map((depot) => ({ depot, avant: depot.echecs() }))
+    await this.vider()
+    const refuse = depots.find(({ depot, avant }) => depot.echecs() > avant)
+    if (refuse) throw new Error(`modification non écrite, ${refuse.depot.erreur()}`)
+  }
+
   // ── Changements externes ─────────────────────────────────────────
 
   /**

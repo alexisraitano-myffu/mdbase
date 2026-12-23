@@ -30,6 +30,7 @@ import { ToutesLesTaches } from './Taches'
 import { PanneauInbox, useInbox } from './Inbox'
 import { PanneauDocuments, useDocuments, type OngletDocuments } from './Documents'
 import { BoutonAffichage, useAppliquerAffichage } from './affichage'
+import { AnnonceVersion } from './MiseAJour'
 import { FenetreModules, useModules, useOuvertureMagasin, wikiActif } from './modules'
 import { useSynchroJiraBureau } from './synchroJira'
 import { ContexteCreerPage, FenetreEmplacement, VuePageWiki, type CreerPageWiki } from './PageWiki'
@@ -148,6 +149,7 @@ export function App() {
     return (
       <FournisseurActions>
         <Espace nom={etat.nom} espace={etat.espace} changer={BUREAU ? choisir : accueil} surveiller={BUREAU ? surveillerEspace : undefined} />
+        {BUREAU && <AnnonceVersion espace={etat.espace} />}
       </FournisseurActions>
     )
   }
@@ -162,6 +164,7 @@ export function App() {
 
   return (
     <main className="accueil">
+      {BUREAU && <AnnonceVersion espace={null} />}
       {etat.type === 'incompatible' && (
         <p>
           Ce navigateur ne permet pas d'ouvrir un dossier local. Utilise <strong>Chrome</strong> ou{' '}
