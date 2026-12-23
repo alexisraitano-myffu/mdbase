@@ -20,6 +20,7 @@ export const INSTRUCTIONS = `mdbase : bases de données de l'utilisateur, stock�
 - Utilise exactement les ids de bases, les clés de colonnes et les ids de lignes lus. N'invente jamais un id ni une colonne.
 - Colonne à choix : le libellé exact d'une option existante ; pour une valeur nouvelle, ajoute d'abord l'option avec \`ajouter_options\` (avec sa couleur si tu veux, qui sert aussi à recolorer une option). Relation : ids des lignes liées, ou leurs titres. Dates AAAA-MM-JJ. null vide un champ. Les colonnes calculées sont en lecture seule.
 - Pour modifier toutes les lignes qui répondent à un critère, utilise \`filtres\` plutôt qu'une liste d'ids.
+- Pour donner des valeurs différentes à plusieurs lignes, un seul appel de \`modifier_lignes\` avec \`modifications\`, plutôt qu'un appel par ligne.
 - Chaque appel d'écriture est appliqué aussitôt dans les fichiers.
 - Une base synchronisée depuis Jira est en lecture seule.
 - Suppressions (lignes, colonnes, vues, dashboards, bases) : seulement sur demande explicite de l'utilisateur.`

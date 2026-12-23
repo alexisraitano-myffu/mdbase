@@ -258,7 +258,7 @@ export const OUTILS: DefinitionOutil[] = [
   {
     nom: 'modifier_lignes',
     description:
-      "Modifie des lignes existantes d'une base. Désigne les lignes par leurs ids (`lignes`), ou par des filtres (`filtres`, combinés en ET) pour toutes les lignes qui y correspondent.",
+      "Modifie des lignes existantes d'une base. Désigne les lignes par leurs ids (`lignes`), ou par des filtres (`filtres`, combinés en ET) pour toutes les lignes qui y correspondent : elles prennent toutes les mêmes `valeurs`. Pour des valeurs différentes selon la ligne, donne `modifications` à la place, en un seul appel ; si une entrée est refusée, rien n'est modifié.",
     parametres: {
       type: 'object',
       properties: {
@@ -266,8 +266,13 @@ export const OUTILS: DefinitionOutil[] = [
         lignes: { type: 'array', items: { type: 'string' }, description: 'ids des lignes à modifier' },
         filtres: { type: 'array', items: FILTRE },
         valeurs: VALEURS,
+        modifications: {
+          type: 'array',
+          items: { type: 'object', properties: { ligne: { type: 'string', description: 'id de la ligne' }, valeurs: VALEURS }, required: ['ligne', 'valeurs'] },
+          description: 'une entrée par ligne, chacune avec ses valeurs ; remplace lignes, filtres et valeurs',
+        },
       },
-      required: ['base', 'valeurs'],
+      required: ['base'],
     },
   },
   {
@@ -346,6 +351,21 @@ export const OUTILS: DefinitionOutil[] = [
         remplacer_par: { type: 'string', description: 'libellé d’une autre option de la colonne, mise à la place dans les lignes (facultatif)' },
       },
       required: ['base', 'colonne', 'option'],
+    },
+  },
+  {
+    nom: 'renommer_option',
+    description:
+      "Renomme une option d'une colonne select ou multiselect : les lignes qui l'ont et les filtres qui la citent suivent, sa couleur reste. Les formules et les requêtes SQL qui citent l'ancien libellé sont signalées, pas réécrites. Pour fusionner avec une option existante : `retirer_option` avec `remplacer_par`.",
+    parametres: {
+      type: 'object',
+      properties: {
+        base: { type: 'string' },
+        colonne: { type: 'string', description: 'clé ou nom de la colonne' },
+        option: { type: 'string', description: 'libellé actuel' },
+        nom: { type: 'string', description: 'nouveau libellé' },
+      },
+      required: ['base', 'colonne', 'option', 'nom'],
     },
   },
   {

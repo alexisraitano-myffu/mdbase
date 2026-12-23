@@ -31,6 +31,7 @@ import { IndexRecherche, type Resultat } from './recherche'
 import { MemoireAssistant } from './ia/memoire'
 import { ErreurEcriture, type Modifications } from './ligne'
 import type { Valeur } from './valeurs'
+import { suiteRenommage } from './renommer-option'
 import { CALCULS, colonne, estObjet, estSaisie, lireSchema, nomSource, type Calcul, type Colonne, type ColonneHorodatage, type ColonneRelation, type Option, type Schema, type Source } from './schema'
 import { dashboardBurndown } from './jira/burndown'
 import { FICHIER_SYNCHRO, lireEtatSynchro, type EtatSynchro } from './jira/synchro'
@@ -1032,6 +1033,56 @@ export class DepotEspace {
       }
       const n = await this.depot(base).remplacerValeurs(cle, changements)
       await this.modifierSchema(base, { type: 'retirer_option', cle, label })
+      return n
+    })
+  }
+
+  /**
+   * Renomme une option (spec §3) : les lignes qui l'ont sont réécrites, hors
+   * annulation, et les réglages qui la citent suivent (`suiteRenommage`).
+   * Lignes d'abord : interrompu, le renommage se relance. Renvoie le nombre de
+   * lignes réécrites.
+   */
+  renommerOption(base: string, cle: string, label: string, nouveau: string): Promise<number> {
+    return this.enFile(async () => {
+      this.refuserSiSynchronisee(base)
+      const c = colonne(this.schema(base), cle)
+      if (c?.type !== 'select' && c?.type !== 'multiselect') throw new ErreurSchema(`Pas une colonne à options : ${cle}`)
+      if (!c.options.some((o) => o.label === label)) throw new ErreurSchema(`Option introuvable : ${label}`)
+      if (nouveau.trim() === '') throw new ErreurSchema('Une option a besoin d’un libellé')
+      if (c.options.some((o) => o.label === nouveau)) throw new ErreurSchema(`Une option « ${nouveau} » existe déjà`)
+      const suite = suiteRenommage(
+        {
+          bases: [...this.bases.values()].flatMap((b) => (b.depot ? [{ id: b.id, schema: b.depot.schema, vues: b.vues, pages: b.pages }] : [])),
+          dashboards: [...this.dashboards.values()],
+          taches: this.config.taches,
+        },
+        { base, cle, ancien: label, nouveau },
+      )
+      const changements = new Map<string, Valeur | undefined>()
+      for (const l of this.depot(base).lignes()) {
+        const v = l.cellules[cle]
+        if (v?.etat !== 'ok') continue
+        if (Array.isArray(v.valeur) ? v.valeur.includes(label) : v.valeur === label) {
+          changements.set(l.id, Array.isArray(v.valeur) ? v.valeur.map((x) => (x === label ? nouveau : x)) : nouveau)
+        }
+      }
+      const n = await this.depot(base).remplacerValeurs(cle, changements)
+      await this.modifierSchema(base, { type: 'renommer_option', cle, label, nouveau })
+      for (const r of suite.rollups) await this.modifierSchema(r.base, { type: 'modifier_colonne', cle: r.cle, proprietes: { filtre: r.filtre } })
+      for (const v of suite.vues) await this.ecrireVue(v.base, v.id, v.modifs)
+      for (const p of suite.pages) {
+        this.remplacerPages(p.base, (pages) => pages.map((x) => (x.id === p.id ? avecModifs(x, p.modifs) : x)))
+        await this.ecrireMiseEnPage(p.base, p.id, p.modifs)
+      }
+      for (const d of suite.dashboards) {
+        const chemin = cheminDashboard(d.id)
+        const texte = d.operations.reduce(modifierDashboard, await this.adaptateur.lire(chemin))
+        await this.adaptateur.ecrire(chemin, texte)
+        this.dashboards.set(d.id, { id: d.id, ...lireDashboard(texte, d.id) })
+      }
+      if (suite.taches) await this.modifierEspace({ type: 'regler_taches', taches: suite.taches })
+      this.publier()
       return n
     })
   }

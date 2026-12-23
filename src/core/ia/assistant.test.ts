@@ -144,6 +144,33 @@ describe('validation des appels', () => {
     expect(() => valider(espace, 'modifier_lignes', args)).toThrow(message)
   })
 
+  it('modifications : à chaque ligne ses valeurs, celles qu’elle a déjà écartées', async () => {
+    const { espace } = await ouvrir()
+    const op = operation(espace, 'modifier_lignes', {
+      base: 'taches',
+      modifications: [
+        { ligne: 't0000001', valeurs: { statut: 'Terminé', heures: 4 } },
+        { ligne: 'B', valeurs: { heures: 5 } },
+        { ligne: 't0000003', valeurs: { heures: null } },
+      ],
+    })
+    expect(op.lignes.map((l) => [l.id, l.valeurs])).toEqual([
+      ['t0000001', { statut: 'Terminé', heures: 4 }],
+      ['t0000003', { heures: undefined }],
+    ])
+  })
+
+  it('modifications : un refus rejette tout le lot et cite chaque entrée en cause', async () => {
+    const { espace } = await ouvrir()
+    const refus = (args: object) => expect(() => valider(espace, 'modifier_lignes', { base: 'taches', ...args }))
+    const bonne = { ligne: 't0000001', valeurs: { heures: 1 } }
+    refus({ modifications: [bonne, { ligne: 'zz', valeurs: { heures: 1 } }, { ligne: 't0000002', valeurs: { statut: 'Fini' } }] }).toThrow(/^modification 2 : ligne inconnue.*modification 3 : statut : option parmi/)
+    refus({ modifications: [bonne, bonne] }).toThrow(/modification 2 : la ligne t0000001 est déjà citée/)
+    refus({ modifications: [bonne], valeurs: { heures: 2 } }).toThrow(/s’emploie seul/)
+    refus({ modifications: [] }).toThrow(/liste de \{ ligne, valeurs \}/)
+    refus({ modifications: [{ ligne: 't0000001' }] }).toThrow(/modification 1 : `valeurs`/)
+  })
+
   it('refus : arguments illisibles, outil inconnu', async () => {
     const { espace } = await ouvrir()
     expect(() => validerAppel(espace.etat(), { id: 'x', nom: 'creer_lignes', arguments: '{base:' }, { aujourdhui: AUJOURDHUI })).toThrow(/illisibles/)
@@ -171,7 +198,7 @@ describe('proposer', () => {
       'ecrire_contenu',
       'ajouter_remarque',
       'creer_base',
-      'ajouter_colonnes', 'ajouter_options', 'retirer_option',
+      'ajouter_colonnes', 'ajouter_options', 'retirer_option', 'renommer_option',
       'renommer_colonne',
       'supprimer_colonne',
       'creer_vue',
