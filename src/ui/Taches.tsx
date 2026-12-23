@@ -581,7 +581,6 @@ function OutilsTaches(p: { t: BaseTaches; kanban: boolean; changerType: (kanban:
           </button>
         ))}
       </div>
-      <span className="espaceur" />
       {t.echeance && (
         <Choix
           valeur={p.echeance}

@@ -611,7 +611,8 @@ button:hover { background: var(--survol); }
 .toutes-taches h1 { font-size: 1.9rem; margin: 0 0 0.75rem; }
 .barre-taches { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 /* Avec une base des tâches : présentation, échéance, filtres, tris, options */
-.outils-taches { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: -0.35rem 0 1rem; }
+.outils-taches { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; margin: -0.35rem 0 1rem; }
+.outils-taches > .echelles { margin-right: auto; }
 .toutes-taches.en-kanban { max-width: none; }
 .toutes-taches.en-kanban .kanban { flex: none; overflow-x: auto; overflow-y: hidden; }
 .groupe-taches { display: flex; flex-direction: column; gap: 2px; }
@@ -621,8 +622,7 @@ button:hover { background: var(--survol); }
 .champ-tache:empty { display: none; }
 .champ-tache .cellule { min-height: 0; padding: 0; width: auto; cursor: pointer; }
 .cases-cachees { font-size: 0.85em; margin: 0; }
-.recherche-taches { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--discret); }
-.recherche-taches input { width: 16rem; }
+.recherche-taches { flex: 0 1 18rem; min-width: 0; margin-left: auto; }
 .taches-base { margin-bottom: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .taches-base h2 { font-size: 0.85em; font-weight: 600; color: var(--texte-doux); margin: 0; padding-bottom: 0.25rem; border-bottom: 1px solid var(--bordure); }
 .vide-taches { display: flex; align-items: center; gap: 8px; }
@@ -1537,10 +1537,10 @@ button.lien { background: none; border: none; padding: 0; color: var(--accent); 
 .onglets-documents button { display: inline-flex; align-items: center; padding: 3px 9px; border: none; border-radius: 7px; background: none; color: var(--discret); font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
 .onglets-documents button.actif { color: var(--texte); background: var(--fond-doux); }
 .fil-ia.documents { gap: 0.75rem; }
-.recherche-documents { display: flex; align-items: center; gap: 7px; border: 1px solid var(--bordure); border-radius: 10px; padding: 5px 9px; color: var(--discret); }
-.recherche-documents input { flex: 1; min-width: 0; border: none; outline: none; background: none; padding: 0; box-shadow: none; font: inherit; color: var(--texte); }
-.recherche-documents input:focus, .recherche-documents input:focus-visible { outline: none; box-shadow: none; border: none; }
-.recherche-documents:focus-within { border-color: var(--bordure-forte); }
+.recherche-documents, .recherche-taches { display: flex; align-items: center; gap: 7px; border: 1px solid var(--bordure); border-radius: 10px; padding: 5px 9px; color: var(--discret); }
+.recherche-documents input, .recherche-taches input { flex: 1; min-width: 0; border: none; outline: none; background: none; padding: 0; box-shadow: none; font: inherit; color: var(--texte); }
+.recherche-documents input:focus, .recherche-documents input:focus-visible, .recherche-taches input:focus, .recherche-taches input:focus-visible { outline: none; box-shadow: none; border: none; }
+.recherche-documents:focus-within, .recherche-taches:focus-within { border-color: var(--bordure-forte); }
 .tete-documents { display: flex; align-items: center; gap: 6px; }
 .tete-documents .recherche-documents { flex: 1; min-width: 0; }
 .correction-document { display: flex; flex-direction: column; gap: 0.6rem; }
