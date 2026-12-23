@@ -34,4 +34,24 @@ describe('protocole MCP de l’app de bureau', () => {
     expect(refus.result.isError).toBe(true)
     expect(refus.result.content[0].text).toMatch(/^Refusé, rien n'a été écrit/)
   })
+
+  it('plusieurs lignes, chacune ses valeurs, en un appel ; un lot refusé n’écrit rien', async () => {
+    const { a, repondre } = await ouvrir()
+    const appeler = async (modifications: unknown) => (await envoyer(repondre, 'tools/call', { name: 'modifier_lignes', arguments: { base: 'taches', modifications } })).result
+    const refus = await appeler([{ ligne: 't0000001', valeurs: { heures: 8 } }, { ligne: 't0000002', valeurs: { heures: 'beaucoup' } }])
+    expect(refus.isError).toBe(true)
+    expect(refus.content[0].text).toMatch(/modification 2 : heures : nombre attendu/)
+    expect(await a.lire('taches/a--t0000001.md')).toContain('heures: 3\n')
+    const fait = await appeler([{ ligne: 't0000001', valeurs: { heures: 8 } }, { ligne: 't0000002', valeurs: { heures: 1, titre: 'B bis' } }])
+    expect(fait).toMatchObject({ isError: false })
+    expect(await a.lire('taches/a--t0000001.md')).toContain('heures: 8\n')
+    expect(await a.lire('taches/b-bis--t0000002.md')).toContain('heures: 1\n')
+  })
+
+  it('renomme une option et le dit', async () => {
+    const { a, repondre } = await ouvrir()
+    const fait = await envoyer(repondre, 'tools/call', { name: 'renommer_option', arguments: { base: 'taches', colonne: 'statut', option: 'Terminé', nom: 'Livré' } })
+    expect(fait.result.content[0].text).toMatch(/^Fait : Renommer l'option « Terminé ».*1 ligne réécrite/)
+    expect(await a.lire('taches/b--t0000002.md')).toContain('statut: Livré\n')
+  })
 })

@@ -302,6 +302,46 @@ describe('assistant : structure', () => {
     await expect(proposer(obstine(appel('retirer_option', { base: 'taches', colonne: 'titre', option: 'X' })), espace, 'x', contexte)).rejects.toThrow(/pas une colonne à choix/)
   })
 
+  it('renommer une option : lignes réécrites, réglages suivis et texte libre annoncés', async () => {
+    const { a, espace, ecrire } = await ouvrir()
+    await espace.ajouterFormule('taches', 'Clos', 'si(prop("statut") == "Terminé", 1, 0)')
+    const p = await plan(espace, appel('renommer_option', { base: 'taches', colonne: 'Statut', option: 'terminé', nom: 'Livré' }))
+    expect(resumerPlan(p)).toBe(
+      "Renommer l'option « Terminé » de « Statut » (Tâches) en « Livré » : 1 ligne réécrite ; suivent aussi : rollup « Tâches ouvertes » de Projets ; à corriger à la main, l’ancien libellé y est écrit : formule « Clos » de Tâches",
+    )
+    expect(await a.lire('taches/b--t0000002.md')).toContain('statut: Terminé\n')
+    await appliquerPlan(espace, p)
+    await ecrire()
+    expect(await a.lire('taches/b--t0000002.md')).toContain('statut: Livré\n')
+    expect(await a.lire('projets/_schema.yaml')).toContain('valeur: Livré')
+  })
+
+  it('renommer une option : les appels d’avant et d’après dans le même plan tombent sur le nouveau libellé', async () => {
+    const { a, espace, ecrire } = await ouvrir()
+    const p = await plan(
+      espace,
+      appel('modifier_lignes', { base: 'taches', lignes: ['t0000001'], valeurs: { statut: 'Terminé' } }),
+      appel('renommer_option', { base: 'taches', colonne: 'statut', option: 'Terminé', nom: 'Livré' }),
+      appel('modifier_lignes', { base: 'taches', lignes: ['t0000003'], valeurs: { statut: 'Livré' } }),
+      appel('modifier_lignes', { base: 'taches', filtres: [{ colonne: 'statut', operateur: 'egal', valeur: 'Livré' }], valeurs: { heures: 9 } }),
+    )
+    await appliquerPlan(espace, p)
+    await ecrire()
+    for (const f of ['a--t0000001', 'b--t0000002', 'c--t0000003']) expect(await a.lire(`taches/${f}.md`)).toContain('statut: Livré\n')
+    expect(await a.lire('taches/b--t0000002.md')).toContain('heures: 9\n')
+  })
+
+  it('renommer une option : la casse seule passe, un libellé déjà pris renvoie vers la fusion', async () => {
+    const { espace } = await ouvrir()
+    const contexte = { aujourdhui: AUJOURDHUI, baseOuverte: 'taches' }
+    const refuse = (args: object) => expect(proposer(obstine(appel('renommer_option', { base: 'taches', colonne: 'statut', ...args })), espace, 'x', contexte)).rejects
+    expect((await plan(espace, appel('renommer_option', { base: 'taches', colonne: 'statut', option: 'Terminé', nom: 'terminé' }))).structure).toHaveLength(1)
+    await refuse({ option: 'Terminé', nom: 'a faire' }).toThrow(/« À faire » existe déjà.*retirer_option/)
+    await refuse({ option: 'Bloqué', nom: 'X' }).toThrow(/option introuvable.*À faire, Terminé/)
+    await refuse({ option: 'Terminé', nom: 'Terminé' }).toThrow(/s'appelle déjà/)
+    await refuse({ colonne: 'titre', option: 'A', nom: 'B' }).toThrow(/pas une colonne à choix/)
+  })
+
   it('ranger une base dans un groupe, créé s’il manque, puis la sortir', async () => {
     const { a, espace, ecrire } = await ouvrir()
     const p = await plan(espace, appel('placer_base', { base: 'Tâches', groupe: 'Suivi' }), appel('placer_base', { base: 'projets', groupe: 'suivi' }))

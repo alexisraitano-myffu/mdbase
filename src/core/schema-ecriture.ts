@@ -17,6 +17,8 @@ export type OperationSchema =
   | { type: 'couleur_option'; cle: string; label: string; couleur: string }
   /** Retire une option (les lignes qui l'ont sont réécrites à part). */
   | { type: 'retirer_option'; cle: string; label: string }
+  /** Change le libellé d'une option, à sa place et avec sa couleur (les lignes qui l'ont sont réécrites à part). */
+  | { type: 'renommer_option'; cle: string; label: string; nouveau: string }
   | { type: 'renommer_base'; nom: string }
   /** Icône et couleur de la base : une valeur la pose, `null` la retire, absente ne change rien. */
   | { type: 'apparence_base'; icone?: string | null; couleur?: string | null }
@@ -173,6 +175,14 @@ export function modifierSchema(texte: string, op: OperationSchema): string {
       const options = trouverColonne(doc, op.cle).get('options')
       if (!isSeq(options)) break
       options.items = options.items.filter((o) => (isMap(o) ? o.get('label') : isScalar(o) ? o.value : undefined) !== op.label)
+      break
+    }
+    case 'renommer_option': {
+      const options = trouverColonne(doc, op.cle).get('options')
+      const o = isSeq(options) ? options.items.find((x) => (isMap(x) ? x.get('label') : isScalar(x) ? x.value : undefined) === op.label) : undefined
+      if (isMap(o)) o.set('label', op.nouveau)
+      else if (isScalar(o)) o.value = op.nouveau
+      else throw new ErreurSchema(`Option introuvable : ${op.label}`)
       break
     }
     case 'couleur_option': {

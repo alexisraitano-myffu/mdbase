@@ -116,6 +116,7 @@ function lireValeurs(etat: EtatEspace, base: BaseOuverte, brut: unknown): [Colon
 
 function modifier(etat: EtatEspace, args: Record<string, unknown>, ctx: Contexte): Operation {
   const base = trouverBase(etat, args.base)
+  if (args.modifications !== undefined) return modifierUneParUne(etat, base, args)
   const valeurs = lireValeurs(etat, base, args.valeurs)
   let cibles: LigneChargee[]
   if (Array.isArray(args.lignes) && args.lignes.length > 0) {
@@ -126,20 +127,53 @@ function modifier(etat: EtatEspace, args: Record<string, unknown>, ctx: Contexte
     cibles = base.lignes.filter((l) => filtres.every((f) => correspond(l, base.schema, f, ctx)))
     if (cibles.length === 0) erreur('aucune ligne ne correspond à ces filtres')
   } else {
-    return erreur('désigner les lignes par `lignes` (ids) ou `filtres`')
+    return erreur('désigner les lignes par `lignes` (ids) ou `filtres`, ou donner `modifications`')
   }
-  const lignes = cibles.flatMap((l): LignePlan[] => {
-    const changements: Changement[] = []
-    const modifs: Modifications = {}
-    for (const [c, v] of valeurs) {
-      if (c.type === 'relation' && c.cible === base.id && Array.isArray(v) && v.includes(l.id)) erreur(`une ligne ne se lie pas à elle-même (${c.cle})`)
-      const avant = valeurActuelle(l.cellules[c.cle])
-      if (memeValeur(avant, v)) continue
-      modifs[c.cle] = v
-      changements.push({ colonne: c.nom, avant: lisible(etat, c, avant), apres: lisible(etat, c, v) })
+  return { type: 'modifier', base: base.id, nomBase: base.schema.nom, lignes: cibles.flatMap((l) => changer(etat, base, l, valeurs)) }
+}
+
+/** Ce que ces valeurs changent dans la ligne ; rien si elle les a déjà. */
+function changer(etat: EtatEspace, base: BaseOuverte, l: LigneChargee, valeurs: readonly [Colonne, Valeur | undefined][]): LignePlan[] {
+  const changements: Changement[] = []
+  const modifs: Modifications = {}
+  for (const [c, v] of valeurs) {
+    if (c.type === 'relation' && c.cible === base.id && Array.isArray(v) && v.includes(l.id)) erreur(`une ligne ne se lie pas à elle-même (${c.cle})`)
+    const avant = valeurActuelle(l.cellules[c.cle])
+    if (memeValeur(avant, v)) continue
+    modifs[c.cle] = v
+    changements.push({ colonne: c.nom, avant: lisible(etat, c, avant), apres: lisible(etat, c, v) })
+  }
+  return changements.length > 0 ? [{ id: l.id, titre: titreDe(etat, base.id, l.id), valeurs: modifs, changements }] : []
+}
+
+const REFUS_LISTES = 10
+
+/**
+ * `modifications` : à chaque ligne ses valeurs. Tout le lot est validé avant
+ * d'être accepté ; un refus cite toutes les entrées en cause, pour les
+ * corriger en une fois.
+ */
+function modifierUneParUne(etat: EtatEspace, base: BaseOuverte, args: Record<string, unknown>): Operation {
+  if (args.lignes !== undefined || args.filtres !== undefined || args.valeurs !== undefined) erreur('`modifications` s’emploie seul, sans `lignes`, `filtres` ni `valeurs`')
+  if (!Array.isArray(args.modifications) || args.modifications.length === 0) return erreur('`modifications` : liste de { ligne, valeurs } attendue')
+  const parId = new Map(base.lignes.map((l) => [l.id, l]))
+  const vues = new Set<string>()
+  const refus: string[] = []
+  const lignes = args.modifications.flatMap((m: unknown, i): LignePlan[] => {
+    try {
+      if (!estObjet(m)) return erreur('{ ligne, valeurs } attendu')
+      const id = trouverLigne(etat, base.id, m.ligne)
+      if (vues.has(id)) erreur(`la ligne ${id} est déjà citée : une seule entrée par ligne`)
+      vues.add(id)
+      const ligne = parId.get(id) ?? erreur(`ligne pas encore créée : « ${String(m.ligne)} »`)
+      return changer(etat, base, ligne, lireValeurs(etat, base, m.valeurs))
+    } catch (e) {
+      if (!(e instanceof ErreurProposition)) throw e
+      refus.push(`modification ${i + 1} : ${e.message}`)
+      return []
     }
-    return changements.length > 0 ? [{ id: l.id, titre: titreDe(etat, base.id, l.id), valeurs: modifs, changements }] : []
   })
+  if (refus.length > 0) erreur([...refus.slice(0, REFUS_LISTES), ...(refus.length > REFUS_LISTES ? [`et ${refus.length - REFUS_LISTES} autres refus`] : [])].join(' ; '))
   return { type: 'modifier', base: base.id, nomBase: base.schema.nom, lignes }
 }
 
@@ -169,7 +203,7 @@ function creer(etat: EtatEspace, args: Record<string, unknown>): Operation {
  * les bases et colonnes que les précédents créent.
  */
 /** Outils qui écrivent dans les lignes ou le schéma d'une base existante. */
-const ECRITURES_DE_BASE = new Set(['modifier_lignes', 'creer_lignes', 'supprimer_lignes', 'ecrire_contenu', 'ajouter_remarque', 'ajouter_colonnes', 'ajouter_options', 'retirer_option', 'renommer_colonne', 'supprimer_colonne'])
+const ECRITURES_DE_BASE = new Set(['modifier_lignes', 'creer_lignes', 'supprimer_lignes', 'ecrire_contenu', 'ajouter_remarque', 'ajouter_colonnes', 'ajouter_options', 'retirer_option', 'renommer_option', 'renommer_colonne', 'supprimer_colonne'])
 
 export function validerAppel(espace: EtatEspace | Brouillon, appel: AppelOutil, ctx: Contexte, assistant: Assistant = { memoire: [], skills: [] }): AppelValide {
   const brouillon = espace instanceof Brouillon ? espace : new Brouillon(espace)
@@ -262,8 +296,13 @@ export async function appliquerPlan(espace: DepotEspace, plan: Plan, maintenant 
       const valeurs = Object.fromEntries(
         Object.entries(l.valeurs).map(([cle, v]) => {
           const reelle = corr.cle(op.base, cle)
-          const relation = depot.schema.colonnes.find((x) => x.cle === reelle)?.type === 'relation'
-          return [reelle, relation && Array.isArray(v) ? corr.liens(v.map(String)) : v]
+          const c = depot.schema.colonnes.find((x) => x.cle === reelle)
+          if (c?.type === 'relation' && Array.isArray(v)) return [reelle, corr.liens(v.map(String))]
+          if (c?.type === 'select' || c?.type === 'multiselect') {
+            const label = (x: string) => (c.options.some((o) => o.label === x) ? x : corr.option(op.base, cle, x))
+            return [reelle, Array.isArray(v) ? v.map((x) => label(String(x))) : typeof v === 'string' ? label(v) : v]
+          }
+          return [reelle, v]
         }),
       )
       if (op.type === 'creer') {
