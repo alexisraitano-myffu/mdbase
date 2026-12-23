@@ -155,6 +155,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - App de bureau pour Mac : `mdbase-mac.dmg` dans la release (1.15.0), une seule app pour les Mac Apple Silicon et Intel, signée et notarisée par Apple : elle s'ouvre sans avertissement. Mêmes possibilités que sur Windows : dossier rouvert au lancement, changements faits ailleurs vus aussitôt, Jira (connexion gardée dans le trousseau du Mac) et Claude (MCP). Barre de menus et fenêtre de choix du dossier en français.
 - Assistant IA et serveur MCP : `modifier_lignes` donne en un seul appel des valeurs différentes à plusieurs lignes (`modifications`). Si une entrée est refusée, rien n'est écrit, et le refus cite toutes celles à corriger.
 - Assistant IA et serveur MCP : outil `renommer_option`. Les lignes, les filtres (vues, contenus liés, rollups, dashboards), l'ordre d'un kanban et la base des tâches suivent ; les formules et requêtes SQL qui citent l'ancien libellé sont signalées.
+- Assistant IA et serveur MCP : outil `changer_type_colonne`, sans perte de valeurs (texte vers choix, choix unique vers multiple, et l'inverse si chaque ligne n'a qu'une valeur). Les filtres sont traduits pour retenir les mêmes lignes.
+- Serveur MCP : l'inbox (`lire_inbox`, `classer_element`, `laisser_en_attente`) et les documents (`chercher_documents`, `lire_document`). Un élément traité passe dans l'historique avec son bilan. L'assistant de l'app peut aussi lire l'inbox sur une demande ordinaire.
+- `decrire_espace` : groupes de la barre latérale, nombre de lignes par base, nombre d'éléments de l'inbox.
 
 ### Changed
 - Une base Jira neuve écrit ses colonnes une par ligne dans `_schema.yaml` (elles étaient toutes sur une seule ligne).

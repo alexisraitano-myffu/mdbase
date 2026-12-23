@@ -369,6 +369,21 @@ export const OUTILS: DefinitionOutil[] = [
     },
   },
   {
+    nom: 'changer_type_colonne',
+    description:
+      "Change le type d'une colonne en gardant ses valeurs : text vers select ou multiselect (les options sont créées depuis les valeurs), select vers multiselect, multiselect vers select (refusé si une ligne a plusieurs valeurs). Les filtres des vues et dashboards s'adaptent. N'ajoute jamais une colonne de remplacement pour cela.",
+    parametres: {
+      type: 'object',
+      properties: {
+        base: { type: 'string' },
+        colonne: { type: 'string', description: 'clé ou nom de la colonne' },
+        type: { type: 'string', enum: ['select', 'multiselect'] },
+        separateur: { type: 'string', description: 'text vers multiselect seulement : ce qui sépare plusieurs valeurs dans une cellule (« , » pour « Paul, Marie ») ; sans lui, chaque texte est une seule option' },
+      },
+      required: ['base', 'colonne', 'type'],
+    },
+  },
+  {
     nom: 'renommer_colonne',
     description: 'Renomme une colonne (sa clé ne change pas).',
     parametres: { type: 'object', properties: { base: { type: 'string' }, colonne: { type: 'string' }, nom: { type: 'string' } }, required: ['base', 'colonne', 'nom'] },
@@ -716,6 +731,9 @@ export function decrireEspace(etat: EtatEspace, o: OptionsContexte): string {
   if (o.baseOuverte) parties.push(`Base ouverte : ${o.baseOuverte}`)
   if (o.basesCitees?.length) parties.push(`Bases citées par l'utilisateur : ${o.basesCitees.join(', ')}`)
 
+  const rangees = [...etat.groupes.map((g) => `groupe « ${g.nom} » : ${g.bases.join(', ') || 'vide'}`), ...(etat.horsGroupe.length > 0 ? [`hors groupe : ${etat.horsGroupe.join(', ')}`] : [])]
+  if (rangees.length > 0) parties.push('', '## Barre latérale (placer_base range une base dans un groupe)', ...rangees.map((r) => `- ${r}`))
+
   const total = bases.reduce((n, b) => n + b.lignes.length, 0)
   const retenues = new Map<string, Set<string>>()
   if (total > LIGNES_MAX) {
@@ -727,6 +745,7 @@ export function decrireEspace(etat: EtatEspace, o: OptionsContexte): string {
     }
   }
   parties.push('', `## Lignes (id | titre | valeurs)${total > LIGNES_MAX ? ` : EXTRAIT seulement, ${total} lignes au total ; chercher_lignes lit les autres` : ''}`)
+  if (bases.length > 0) parties.push(`Nombre de lignes par base : ${bases.map((b) => `${b.id} ${b.lignes.length}`).join(', ')}`)
   for (const { id, schema, lignes } of bases) {
     const choix = total > LIGNES_MAX ? lignes.filter((l) => retenues.get(id)?.has(l.id)) : lignes
     if (choix.length === 0) continue

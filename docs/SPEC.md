@@ -209,6 +209,11 @@ Encodage des valeurs :
 
 - Les options de `select` sont stockées **en clair** pour la lisibilité. Renommer une option réécrit les fichiers qui l'utilisent : action rare, explicite, faite par lot.
 - **Renommer une option** par l'outil `renommer_option` (assistant, MCP) : l'option garde sa place et sa couleur. Ce qui la cite dans un réglage suit : filtres et pastilles des vues, des niveaux dépliés, des contenus liés, des rollups et des dashboards (y compris sur un rollup qui affiche ses valeurs), ordre des colonnes d'un kanban, options « terminées » de la base des tâches. Le texte libre (formules, SQL, couleurs et états d'un dashboard) n'est pas réécrit : l'aperçu dit où l'ancien libellé reste. Un libellé déjà pris est refusé : fusionner deux options, c'est en retirer une avec remplacement.
+- **Changer le type d'une colonne** par l'outil `changer_type_colonne` (assistant, MCP), seulement quand aucune valeur ne se perd :
+  - `text` vers `select` ou `multiselect` : une option par valeur différente (100 au plus) ; vers `multiselect`, un séparateur peut découper chaque texte. La colonne titre reste un texte.
+  - `select` vers `multiselect` : les fichiers ne changent pas, une valeur seule se lit comme une liste.
+  - `multiselect` vers `select` : refusé si une ligne a plusieurs valeurs, en citant lesquelles.
+  - Les filtres (vues, niveaux dépliés, contenus liés, rollups, dashboards) sont traduits et retiennent les mêmes lignes ; un filtre sur du texte devient la liste des options qu'il retenait à ce moment-là. Refusé si une formule, la base des tâches ou un plan de charge exige l'ancien type. Une valeur déjà invalide reste dans son fichier. Hors annulation, comme le renommage d'une option.
 - **Retirer une option** [DÉCIDÉ, demandé par Alex le 09/10/2026] : depuis le menu de la colonne (« Options »), ou par l'outil `retirer_option` (assistant, MCP). Les lignes qui l'ont prennent l'option de remplacement choisie, ou perdent la valeur (dans un choix multiple, elle est retirée de la liste, sans doublon). La confirmation dit combien de lignes sont réécrites. Comme le renommage, c'est une réécriture par lot, hors annulation.
 
 ### Dates de création et de modification [DÉCIDÉ, demandé par Alex le 09/10/2026]
@@ -1112,7 +1117,7 @@ But : piloter l'espace depuis un client MCP (Claude Desktop), puis une app de bu
 ### Serveur MCP (premier livrable)
 - Paquet **`mdbase.mcpb`**, publié avec le site : un double-clic l'installe dans Claude Desktop (Mac, Windows), qui fournit lui-même Node ; ni droits administrateur ni installation de Node. À l'installation, on choisit le dossier de l'espace.
 - Il ne dépend pas de l'app : il lit et écrit les fichiers de l'espace par le cœur (`DepotEspace`), l'app peut être ouverte ou non. Source : `src/outils/mcp/`, assemblé par `npm run mcp`.
-- **Mêmes outils que l'assistant (§12)**, avec les mêmes contrôles : `decrire_espace` en plus, sans `repondre`, `retenir`, `oublier` ni `creer_skill` (le client a sa propre réponse et sa propre mémoire). Une base synchronisée (§16) reste en lecture seule.
+- **Mêmes outils que l'assistant (§12)**, avec les mêmes contrôles : `decrire_espace` en plus, sans `repondre`, `retenir`, `oublier`, `creer_skill` ni `signaler_incoherence` (le client a sa propre réponse et sa propre mémoire). `decrire_espace` donne aussi les groupes de la barre latérale, le nombre de lignes par base et le nombre d'éléments de l'inbox. Une base synchronisée (§16) reste en lecture seule.
 - **Chaque appel d'écriture s'applique aussitôt**, sans aperçu : c'est le client qui demande l'accord avant chaque appel. Les outils de suppression sont marqués destructeurs. L'annulation de l'app (Ctrl+Z) ne couvre pas ces écritures.
 - L'espace est relu sur le disque avant chaque appel (changements faits par l'app ou la synchro), et les écritures sont sur le disque avant la réponse. Les appels passent un par un.
 - Aucun appel réseau : le serveur parle au client sur l'entrée et la sortie standard. Ce que le client lit de l'espace part chez le fournisseur de son modèle, comme avec l'assistant.
@@ -1182,6 +1187,7 @@ Un document remplacé reste lisible (`lire_document`) mais n'est plus cherché p
   3. range le fichier en document (frontmatter rempli, `remplace_par` posé sur ceux qu'il remplace, avec confirmation) ;
   4. liste à part les **incohérences**, jamais appliquées : présentation contre bases (date, statut, avancement), contre le statut des tickets Jira attachés, contre la présentation précédente du même projet (une date qui bouge sans explication), contre le contexte.
   Une information qu'il ne sait pas rattacher reste à traiter, avec sa question. Une base Jira (§16) reste en lecture seule : une remarque sur un ticket Jira va sur la ligne de l'utilisateur qui l'attache.
+- **Depuis un client MCP** (§17) : `lire_inbox` liste les éléments en attente (un texte long se lit par son id), `classer_element` et `laisser_en_attente` les terminent comme dans l'app. Les changements ayant déjà été appliqués par d'autres appels, le client les résume dans `bilan`. Seul un élément présent dans l'inbox peut être désigné : aucun autre fichier n'est atteignable. `chercher_documents` et `lire_document` sont offerts aussi.
 - **Traités** : un élément traité (plan appliqué, ou « Marquer traité ») n'est plus supprimé : il passe dans `_assistant/inbox/traites/`, avec ce qui en a été fait. Section repliée par défaut (« Traités (n) »), du plus récent au plus ancien ; « Vider l'historique » supprime ces fichiers après confirmation. Nouvelles clés du frontmatter d'un élément traité :
   ```yaml
   traite: 2026-10-07T09:20          # date du traitement

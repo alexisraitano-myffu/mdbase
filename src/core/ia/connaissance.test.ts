@@ -74,6 +74,14 @@ describe('documents', () => {
 })
 
 describe('inbox', () => {
+  it('une demande ordinaire peut lire l’inbox quand elle n’est pas vide', async () => {
+    const { espace } = await ouvrir()
+    await espace.assistant.connaissance.deposer({ titre: 'Remarque', texte: 'La tâche A est terminée.' }, '2026-10-07T09:15:02')
+    const modele = modeleScripte({ texte: '', appels: [appel('lire_inbox', {})] }, { texte: 'Une remarque attend.', appels: [] })
+    await proposer(modele, espace, 'que contient l’inbox ?', { aujourdhui: AUJOURDHUI, baseOuverte: null })
+    expect(modele.requetes[1]!.messages.at(-1)!.contenu).toContain('La tâche A est terminée.')
+  })
+
   it('déposer puis relire ; le contexte et les documents partent dans le message système', async () => {
     const { espace } = await ouvrir({ '_assistant/contexte.md': 'Projet → Tâches. Les remarques vont en section « Remarques ».\n', '_assistant/documents/2026-09-30--point-hebdo-navi-s40.md': DOC_S40 })
     await espace.assistant.connaissance.deposer({ titre: 'Remarque Navi', texte: 'La tâche A est terminée.' }, '2026-10-07T09:15:02')

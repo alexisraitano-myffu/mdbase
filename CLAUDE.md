@@ -56,6 +56,8 @@ src/
     recherche.ts           index plein texte (MiniSearch) de toutes les bases, extraits surlignés
     echange.ts             import/export : grille d'une vue, CSV (écriture, lecture), Markdown (écriture, lecture),
                            HTML, tableau collé, types devinés d'un CSV
+    reglages-suivis.ts     réglages qui citent une colonne et ses valeurs (filtres, kanban, rollups, dashboards) : parcours commun à
+                           renommer-option.ts (renommer une option) et type-colonne.ts (changer le type d'une colonne sans perte)
     conflits.ts            ids en double, copies de conflit de synchro (suffixe de machine OneDrive)
     liens-internes.ts      références à une ligne dans le corps (`[[chemin--id|Titre]]`) : lecture, écriture, résolution par l'id
     taches.ts              cases à cocher du corps (`- [ ]`) : lecture, cocher en vérifiant la ligne, ajout ; affichées par l'onglet Tâches et « Toutes les tâches »
