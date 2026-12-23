@@ -207,3 +207,113 @@ test('base des tâches : l’onglet Tâches d’une tâche montre ses sous-tâch
   const nom = (await espace.lister('taches')).find((n) => n.startsWith('valider-les-couleurs--'))!
   await expect.poll(() => espace.lire(`taches/${nom}`)).toContain('parente: tinte002')
 })
+
+// Présentation des tâches (spec §9) : liste ou kanban, échéance, filtres, tris, groupement.
+
+const CONFIG_TACHES = 'hors_groupe: []\ntaches:\n  base: taches\n  fait: fait\n  echeance: echeance\n'
+
+/** « Toutes les tâches » avec la base Tâches désignée, le jour fixé au 13/10/2026. */
+async function ouvrirTaches(espace: import('./espace').Espace, page: import('@playwright/test').Page, vue = '') {
+  await page.clock.setFixedTime(new Date('2026-10-13T10:00:00'))
+  await espace.remplacer('_espace.yaml', 'hors_groupe: []\n', CONFIG_TACHES + vue)
+  await page.getByRole('button', { name: 'Toutes les tâches' }).click()
+  const base = page.locator('.base-des-taches')
+  await expect(async () => {
+    await espace.retourSurOnglet()
+    await expect(base).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  return { liste: page.locator('.toutes-taches'), base }
+}
+
+test('présentation : grouper, trier, afficher un champ et filtrer s’écrivent dans _espace.yaml', async ({ espace, page }) => {
+  const { liste, base } = await ouvrirTaches(espace, page)
+  await liste.getByRole('button', { name: 'Options' }).click()
+  await choisir(page.getByRole('button', { name: 'Grouper par' }), 'Priorité')
+  await expect.poll(() => espace.lire('_espace.yaml')).toContain('  vue:\n    groupe: priorite\n')
+  await page.locator('.flottant').getByText('Priorité', { exact: true }).last().click()
+  await expect.poll(() => espace.lire('_espace.yaml')).toContain('champs: [ priorite ]')
+  await page.mouse.click(5, 5)
+  await expect(base.locator('.groupe-taches h3').first()).toContainText('Haute')
+  await expect(base.locator('.champ-tache .pastille').first()).toHaveText('Haute')
+
+  await liste.getByRole('button', { name: 'Trier' }).click()
+  await page.getByRole('button', { name: 'Ajouter un tri' }).click()
+  await page.mouse.click(5, 5)
+  await expect(liste.getByRole('button', { name: 'Tri : Titre' })).toBeVisible()
+  await expect.poll(() => espace.lire('_espace.yaml')).toContain('- { colonne: titre, sens: asc }')
+  const titres = await base.locator('.groupe-taches').first().locator('.titre-tache').allTextContents()
+  expect(titres).toEqual([...titres].sort((a, b) => a.localeCompare(b, 'fr')))
+
+  await liste.getByRole('button', { name: 'Filtrer', exact: true }).click()
+  await page.getByRole('button', { name: 'Ajouter un filtre' }).click()
+  await choisir(page.getByRole('button', { name: 'Colonne du filtre' }), 'Priorité')
+  await page.locator('.choix-parmi label', { hasText: 'Haute' }).click()
+  await page.mouse.click(5, 5)
+  await expect(base.locator('.groupe-taches h3')).toHaveCount(1)
+  // Les cases des autres pages n'ont pas de priorité : cachées, et c'est dit.
+  await expect(liste.getByRole('checkbox', { name: 'Relancer Acme' })).toHaveCount(0)
+  await expect(liste.locator('.cases-cachees')).toContainText('1 case à cocher d’une autre page')
+
+  // Une tâche ajoutée ici reçoit la priorité du filtre.
+  await base.getByRole('textbox', { name: 'Ajouter une tâche' }).fill('Prévenir le client')
+  await base.getByRole('textbox', { name: 'Ajouter une tâche' }).press('Enter')
+  await expect(base.getByRole('button', { name: 'Prévenir le client', exact: true })).toBeVisible()
+  const nom = (await espace.lister('taches')).find((n) => n.startsWith('prevenir-le-client--'))
+  await expect.poll(() => espace.lire(`taches/${nom}`)).toContain('priorite: Haute')
+})
+
+test('présentation : par échéance, et le filtre d’échéance', async ({ espace, page }) => {
+  const { liste, base } = await ouvrirTaches(espace, page, '  vue: { groupe: echeance }\n')
+  await expect(base.locator('.groupe-taches h3').first()).toContainText('En retard')
+  const retards = await base.getByRole('group', { name: 'En retard' }).locator('.titre-tache').allTextContents()
+  await choisir(liste.getByRole('button', { name: 'Filtrer par échéance' }), 'En retard')
+  await expect(base.locator('.titre-tache')).toHaveText(retards)
+  // Cochée, elle reste sous le clic malgré le filtre, dans son groupe.
+  await base.getByRole('checkbox', { name: `Fait : ${retards[0]}` }).check()
+  await expect(base.getByRole('group', { name: 'En retard' }).getByRole('checkbox', { name: `Fait : ${retards[0]}` })).toBeChecked()
+  await choisir(liste.getByRole('button', { name: 'Filtrer par échéance' }), 'Sans échéance')
+  await expect(liste.getByRole('checkbox', { name: 'Relancer Acme' })).toBeVisible()
+})
+
+test('kanban : colonnes À faire et Fait, glisser coche, une carte s’ouvre à côté, autre colonne au choix', async ({ espace, page }) => {
+  const { liste, base } = await ouvrirTaches(espace, page)
+  await liste.getByRole('button', { name: 'Kanban' }).click()
+  await expect.poll(() => espace.lire('_espace.yaml')).toContain('type: kanban')
+  await expect(base.locator('.kanban-entete')).toHaveText([/^À faire/, /^Fait/])
+
+  const colonnes = base.locator('.kanban-colonne')
+  const carte = colonnes.nth(0).locator('.carte', { hasText: 'Intégration' })
+  const de = (await carte.boundingBox())!
+  const vers = (await colonnes.nth(1).boundingBox())!
+  await page.mouse.move(de.x + 20, de.y + 12)
+  await page.mouse.down()
+  await page.mouse.move(de.x + 60, de.y + 20, { steps: 4 })
+  await page.mouse.move(vers.x + 60, vers.y + 30, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(() => espace.lire(INTEGRATION)).toContain('fait: true')
+  await expect(colonnes.nth(1).locator('.carte', { hasText: 'Intégration' })).toBeVisible() // reste malgré « À faire »
+
+  await colonnes.nth(0).locator('.carte', { hasText: 'Recette' }).click()
+  await expect(page.locator('.titre-page')).toHaveValue('Recette')
+  await expect(liste).toBeVisible()
+  await page.keyboard.press('ArrowDown') // la tâche suivante, dans l'ordre affiché
+  await expect(page.locator('.titre-page')).toHaveValue('Cadrage')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.titre-page')).toHaveCount(0)
+
+  await liste.getByRole('button', { name: 'Options' }).click()
+  await choisir(page.getByRole('button', { name: 'Colonnes selon' }), 'Priorité')
+  await page.mouse.click(5, 5)
+  await expect(base.locator('.kanban-entete').first()).toContainText('Haute')
+})
+
+test('consultation : liste ou kanban se choisit sans rien écrire', async ({ espace, page }) => {
+  const { liste, base } = await ouvrirTaches(espace, page)
+  await page.getByRole('button', { name: /^Passer en consultation/ }).click()
+  const avant = await espace.lire('_espace.yaml')
+  await expect(liste.getByRole('button', { name: 'Trier' })).toHaveCount(0)
+  await liste.getByRole('button', { name: 'Kanban' }).click()
+  await expect(base.locator('.kanban')).toBeVisible()
+  await expect(base.locator('.ajout-carte')).toHaveCount(0)
+  expect(await espace.lire('_espace.yaml')).toBe(avant)
+})

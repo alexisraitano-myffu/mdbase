@@ -474,7 +474,7 @@ function Espace({ nom, espace, changer, surveiller }: ProprietesEspace) {
               <BasculeMode consultation={consultation} basculer={basculerMode} />
             </div>
             {dashboard && <VueDashboard key={dashboard.id} espace={espace} etat={dashboard} allerABase={choisir} />}
-            {selection?.type === 'taches' && <ToutesLesTaches ouvrir={ouvrirResultat} />}
+            {selection?.type === 'taches' && <ToutesLesTaches />}
             {selection?.type === 'wiki' && <VuePageWiki key={selection.id} id={selection.id} ouvrir={(id) => setSelection({ type: 'wiki', id })} />}
             {!base && !dashboard && selection?.type !== 'taches' && selection?.type !== 'wiki' && <p className="discret">Aucune base : crée-en une dans la barre latérale.</p>}
             {base && !base.chargement.ok && (

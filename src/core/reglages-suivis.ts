@@ -1,4 +1,5 @@
 import { estAnalyse, estPropre, type Dashboard, type OperationDashboard } from './dashboard'
+import type { ConfigTaches } from './espace-config'
 import type { MiseEnPage, ModificationMiseEnPage, NiveauContenus } from './mise-en-page'
 import { colonne, estObjet, type Schema } from './schema'
 import type { ModificationVue, Niveau, Operateur, Vue } from './vue'
@@ -12,6 +13,7 @@ import type { ModificationVue, Niveau, Operateur, Vue } from './vue'
 export type SourceReglages = {
   bases: Iterable<{ id: string; schema: Schema; vues: readonly Vue[]; pages: readonly MiseEnPage[] }>
   dashboards: readonly { id: string; dashboard: Dashboard | null }[]
+  taches?: ConfigTaches | undefined
 }
 
 export type SuiteReglages = {
@@ -19,6 +21,8 @@ export type SuiteReglages = {
   pages: { base: string; id: string; modifs: ModificationMiseEnPage }[]
   rollups: { base: string; cle: string; filtre: Record<string, unknown> }[]
   dashboards: { id: string; operations: OperationDashboard[] }[]
+  /** Base des tâches à réécrire (filtres de sa présentation, ordre de son kanban) ; `null` si rien n'y change. */
+  taches: ConfigTaches | null
   /** Ce qui suit, en clair, pour l'aperçu. */
   suivis: string[]
 }
@@ -36,7 +40,7 @@ export type ReglesSuite = {
 export function suivreReglages(source: SourceReglages, regles: ReglesSuite): SuiteReglages {
   const bases = [...source.bases]
   const schemas = new Map(bases.map((b) => [b.id, b.schema]))
-  const suite: SuiteReglages = { vues: [], pages: [], rollups: [], dashboards: [], suivis: [] }
+  const suite: SuiteReglages = { vues: [], pages: [], rollups: [], dashboards: [], taches: null, suivis: [] }
 
   const cibleDe = (base: string, relation: string) => {
     const schema = schemas.get(base)
@@ -121,6 +125,16 @@ export function suivreReglages(source: SourceReglages, regles: ReglesSuite): Sui
       if (!f) continue
       suite.rollups.push({ base: b.id, cle: c.cle, filtre: { ...c.filtre, operateur: f.operateur, valeur: f.valeur } })
       suite.suivis.push(`rollup « ${c.nom} » de ${b.schema.nom}`)
+    }
+  }
+
+  const t = source.taches
+  if (t?.vue) {
+    const f = filtres(t.vue.filtres, () => t.base)
+    const ordre = t.vue.ordre_colonnes ? regles.ordre?.(t.base, t.vue.colonnes ?? t.fait, t.vue.ordre_colonnes) : null
+    if (f || ordre) {
+      suite.taches = { ...t, vue: { ...t.vue, ...(f && { filtres: f }), ...(ordre && { ordre_colonnes: ordre }) } }
+      suite.suivis.push('présentation de « Toutes les tâches »')
     }
   }
 

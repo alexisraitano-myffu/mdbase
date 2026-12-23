@@ -11,7 +11,6 @@ import { colonne, colonneOrigine, estObjet } from './schema'
 export type RenommageOption = { base: string; cle: string; ancien: string; nouveau: string }
 
 export type SuiteRenommage = SuiteReglages & {
-  taches: ConfigTaches | null
   /** Ce qui cite l'option en texte libre, à relire à la main. */
   aVerifier: string[]
 }
@@ -29,7 +28,7 @@ export function suiteRenommage(source: SourceReglages & { taches: ConfigTaches |
   const label = (x: unknown) => (x === r.ancien ? r.nouveau : x)
   const suivre = (ordre: readonly string[]) => ordre.map((x) => (x === r.ancien ? r.nouveau : x))
   const suite = suivreReglages(
-    { bases, dashboards: source.dashboards },
+    { bases, dashboards: source.dashboards, taches: source.taches },
     {
       filtre: <F extends FiltreCite>(base: string, f: F): F => {
         const cite = Array.isArray(f.valeur) ? f.valeur.includes(r.ancien) : f.valeur === r.ancien
@@ -55,7 +54,7 @@ export function suiteRenommage(source: SourceReglages & { taches: ConfigTaches |
   return {
     ...suite,
     suivis: [...suite.suivis, ...(change ? ['options « terminées » de la base des tâches'] : [])],
-    taches: change ? { ...t, terminees: suivre(t.terminees!) } : null,
+    taches: change ? { ...(suite.taches ?? t), terminees: suivre(t.terminees!) } : suite.taches,
     aVerifier,
   }
 }

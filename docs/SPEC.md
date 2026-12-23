@@ -568,6 +568,37 @@ mise_en_page: suivi
 - Base synchronisée (§16) ou consultation : les tâches se lisent, rien ne se coche ni ne se crée. Une base Jira peut ainsi servir de base des tâches en lecture.
 - [PLUS TARD] Changer une case d'un texte en ligne de la base des tâches.
 
+### Présentation des tâches [demandé par Alex le 23/12/2026, détail à valider]
+Avec une base des tâches, « Toutes les tâches » se règle comme une vue, en plus simple. Sans base désignée, rien ne change.
+- **Liste ou Kanban.** Le kanban est celui des vues (§7) : ses colonnes sont celles de la colonne « fait » par défaut (statut, ou « À faire » et « Fait » pour une case), ou d'une autre au choix. Chaque tâche y est une carte, sous-tâches comprises.
+- **Échéance** : toutes, en retard, aujourd'hui, 7 prochains jours (à partir de demain), sans échéance. Comme « À faire » et la recherche, ce filtre n'est pas enregistré. Une tâche faite n'est jamais en retard.
+- **Filtres et tris** : ceux des vues (§7). Sans tri, l'échéance. Le tri et les champs affichés valent aussi pour l'onglet Tâches d'une page.
+- **Grouper la liste** par une colonne, ou par échéance (En retard, Aujourd'hui, 7 prochains jours, Plus tard, Sans échéance, puis Faites). Une sous-tâche reste sous sa tâche, dans le groupe de celle-ci.
+- **Champs affichés** au choix, en plus de l'échéance et des liens.
+- Une tâche cochée, modifiée, déplacée ou créée là reste affichée jusqu'au départ de la page ou au changement de filtre. Une tâche créée reçoit les valeurs des filtres (§8).
+- **Cases des textes** : sans échéance ni champ, elles ne passent aucun filtre (sauf « Sans échéance » seul) ; leur nombre est alors dit. Une option les cache tout à fait.
+- Une page s'ouvre à droite, sans quitter les tâches.
+- Clé `vue` de `taches` dans `_espace.yaml`, partagée comme une vue ; chaque clé est optionnelle :
+
+```yaml
+taches:
+  base: taches
+  fait: statut
+  vue:
+    type: kanban                 # liste par défaut
+    groupe: echeance             # groupement de la liste
+    colonnes: priorite           # colonnes du kanban ; « fait » par défaut
+    ordre_colonnes: [Haute, Basse]
+    filtres:
+      - { colonne: priorite, operateur: parmi, valeur: [Haute] }
+    tris:
+      - { colonne: priorite, sens: asc }
+    champs: [priorite]
+    sans_textes: true            # cache les cases des autres pages
+```
+- Renommer une option ou changer le type d'une colonne fait suivre ces réglages (§3).
+- Consultation : liste ou kanban se choisit pour la visite, sans rien écrire.
+
 ### Exemple `_pages/suivi.yaml`
 
 ```yaml

@@ -1,24 +1,33 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
-import { Link2, ListChecks, ListPlus, Plus, Search, SlidersHorizontal, TriangleAlert, X } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Link2, List, ListChecks, ListFilter, ListPlus, Plus, Search, SlidersHorizontal, TriangleAlert, X } from 'lucide-react'
 import type { LigneChargee } from '../core/base'
-import { arbreComplet, arbreTaches, echeanceDe, estFaite, filtrerArbre, lignesTaches, racinesParmi, resoudreBaseTaches, tachesLiees, valeurFait, type BaseTaches, type NoeudTache, type ResolutionTaches } from '../core/base-taches'
+import { arbreComplet, arbreTaches, echeanceDe, estFaite, filtrerArbre, idsArbre, lignesTaches, racinesParmi, resoudreBaseTaches, tachesLiees, trierTaches, valeurFait, type BaseTaches, type NoeudTache, type ResolutionTaches } from '../core/base-taches'
 import type { DepotBase } from '../core/depot-base'
 import type { EtatEspace } from '../core/depot-espace'
 import type { ConfigTaches } from '../core/espace-config'
+import { correspond, valeursHeritees } from '../core/filtres'
+import type { Modifications } from '../core/ligne'
 import type { NiveauContenus, OngletPage } from '../core/mise-en-page'
 import { colonne as colonneDe, type ColonneRelation, type Schema } from '../core/schema'
 import { ajouterTache, cocherTache, lireTaches, texteSimple, type Tache } from '../core/taches'
+import { champsTaches, colonneKanban, colonnesKanban, groupablesTaches, grouperTaches, libelleGroupe, LIBELLES_PERIODES, periodeDe, type ModificationVueTaches, type Periode } from '../core/vue-taches'
+import { vueParDefaut } from '../core/vue'
 import { useLancer } from './actions'
-import { Cellule, ValeurCompacte } from './cellules'
+import { EditeurTris, Panneau } from './BarreVue'
+import { ChampCarte } from './Carte'
+import { Cellule, champRemonte, Pastille, ValeurCompacte } from './cellules'
 import { Choix } from './Choix'
-import { useEspace } from './contexte-espace'
-import { entreesColonnes } from './EditeurFiltres'
+import { titreDe as titreLie, useEspace } from './contexte-espace'
+import { EditeurFiltres, entreesColonnes } from './EditeurFiltres'
 import { Flottant } from './flottant'
 import { lignesDuNiveau } from './ContenusLies'
-import { Icone } from './icones'
+import { Icone, ICONES, ICONES_VUES } from './icones'
+import { Kanban } from './Kanban'
 import { DonneesDe, useConsultation, useModeConsultation } from './mode'
-import { Interrupteur, Reglage, Section } from './reglages'
+import { Page } from './Page'
+import { Interrupteur, Reglage, Section, Visibilite } from './reglages'
 import { useAujourdhui } from './useAujourdhui'
+import { usePageOuverte } from './usePageOuverte'
 
 // Tâches (spec §9, « Tâches » et « Base des tâches ») : les cases à cocher du
 // corps des pages, et les lignes de la base des tâches si l'espace en désigne
@@ -368,7 +377,7 @@ export function ChercherLigne(p: { ancre: HTMLElement | null; sauf: string; choi
 }
 
 /** Liens d'une tâche : une pastille par relation remplie (clic : le sélecteur habituel), et « Lier » vers n'importe quelle base. */
-function LiensTache(p: { t: BaseTaches; ligne: LigneChargee; signaler: (m: string) => void }) {
+function LiensTache(p: { t: BaseTaches; ligne: LigneChargee; signaler: (m: string) => void; surModification: () => void }) {
   const { espace } = useEspace()
   const lancer = useLancer()
   const lecture = useConsultation()
@@ -389,7 +398,7 @@ function LiensTache(p: { t: BaseTaches; ligne: LigneChargee; signaler: (m: strin
     <span className="liens-tache">
       {remplies.map((c) => (
         <span key={c.cle} className="lien-tache" title={c.nom}>
-          <Cellule depot={p.t.depot} ligne={p.ligne} colonne={c} creerOption={async (_, l) => l} surModification={() => undefined} />
+          <Cellule depot={p.t.depot} ligne={p.ligne} colonne={c} creerOption={async (_, l) => l} surModification={p.surModification} />
         </span>
       ))}
       {!lecture && (
@@ -414,7 +423,8 @@ function ArbreTaches(p: {
   ouvrir: Ouvrir
   /** Cases du corps à montrer par tâche (filtrées) ; sinon toutes. */
   cases?: (l: LigneChargee) => Tache[]
-  apresCoche?: (cle: string) => void
+  /** Une tâche touchée ici (`base/id`, ou `base/id/ligne` pour une case) : elle reste affichée malgré les filtres. */
+  garder?: (cle: string) => void
 }) {
   const { espace } = useEspace()
   const lancer = useLancer()
@@ -423,11 +433,14 @@ function ArbreTaches(p: {
   const [message, signaler] = useMessage()
   const [sousSaisie, setSousSaisie] = useState<string | null>(null)
   const { t } = p
+  const champs = champsTaches(t)
+  const creerOption = async (cle: string, label: string) => (await espace.ajouterOption(t.base, cle, label)).label
   const ajouterSous = (parent: string, texte: string, liens: LienSaisi[]) =>
     void lancer(
       espace.activerSousTaches().then(async (cle) => {
         const sousTaches = colonneDe(espace.etat().bases.get(t.base)!.depot!.schema, cle) as ColonneRelation
         const x = await espace.creerTache(texte, liens, { [sousTaches.inverse]: [parent] })
+        p.garder?.(`${t.base}/${x.ligne.id}`)
         const m = texteRelations([...(t.sousTaches ? [] : ['Sous-tâches']), ...x.relationsCreees])
         if (m) signaler(m)
       }),
@@ -450,13 +463,22 @@ function ArbreTaches(p: {
                 aria-label={`Fait : ${titre}`}
                 onChange={(e) => {
                   t.depot.modifier(l.chemin, t.fait.cle, valeurFait(t, e.target.checked))
-                  p.apresCoche?.(`${t.base}/${l.id}`)
+                  p.garder?.(`${t.base}/${l.id}`)
                 }}
               />
               <button className="titre-tache" onClick={() => p.ouvrir(t.base, l.id)} title="Ouvrir la page">
                 {titre}
               </button>
-              <LiensTache t={t} ligne={l} signaler={signaler} />
+              {champs.map((c) => (
+                <span key={c.cle} className="champ-tache" title={c.nom}>
+                  {c.type === 'select' || c.type === 'multiselect' ? (
+                    l.cellules[c.cle] && <Cellule depot={t.depot} ligne={l} colonne={c} creerOption={creerOption} surModification={() => p.garder?.(`${t.base}/${l.id}`)} />
+                  ) : (
+                    <ChampCarte base={t.base} ligne={l} colonne={c} enLigne />
+                  )}
+                </span>
+              ))}
+              <LiensTache t={t} ligne={l} signaler={signaler} surModification={() => p.garder?.(`${t.base}/${l.id}`)} />
               {!lecture && (
                 <button className="discret ajouter-sous-tache" onClick={() => setSousSaisie(sousSaisie === cle ? null : cle)} aria-label={`Ajouter une sous-tâche à ${titre}`} title="Ajouter une sous-tâche">
                   <Icone de={ListPlus} taille={14} />
@@ -471,7 +493,7 @@ function ArbreTaches(p: {
             {(enfants.length > 0 || cases.length > 0 || sousSaisie === cle) && (
               <div className="detail-taches">
                 {enfants.length > 0 && rendre(enfants, cle)}
-                {cases.length > 0 && <ListeTaches depot={t.depot} ligne={l} taches={cases} apresCoche={(c) => p.apresCoche?.(`${t.base}/${l.id}/${c.ligne}`)} />}
+                {cases.length > 0 && <ListeTaches depot={t.depot} ligne={l} taches={cases} apresCoche={(c) => p.garder?.(`${t.base}/${l.id}/${c.ligne}`)} />}
                 {sousSaisie === cle && <SaisieTache t={t} libelle="Ajouter une sous-tâche" ajouter={(texte, liens) => ajouterSous(l.id, texte, liens)} />}
               </div>
             )}
@@ -488,8 +510,103 @@ function ArbreTaches(p: {
   )
 }
 
-/** Options de « Toutes les tâches » : la base des tâches et ses colonnes, ou sa création. */
-function OptionsTaches() {
+/** Réglages de présentation : groupement ou colonnes du kanban, cases des autres pages, champs montrés. */
+function OptionsPresentation({ t, modifier }: { t: BaseTaches; modifier: (m: ModificationVueTaches) => void }) {
+  const kanban = t.vue.type === 'kanban'
+  const { schema } = t.depot
+  // Ceux-là sont déjà sur la ligne : titre, case, échéance, liens.
+  const dejaLa = new Set([schema.champTitre, t.echeance?.cle, ...(t.fait.type === 'checkbox' ? [t.fait.cle] : [])])
+  const candidats = schema.colonnes.filter((c) => !dejaLa.has(c.cle) && c.type !== 'relation')
+  const champs = t.vue.champs ?? []
+  return (
+    <>
+      <Section titre="Présentation">
+        {kanban ? (
+          <Reglage libelle="Colonnes selon">
+            <Choix
+              valeur={colonneKanban(t).cle}
+              libelle="Colonnes selon"
+              entrees={entreesColonnes(colonnesKanban(t))}
+              // L'ordre réglé valait pour les valeurs de l'ancienne colonne.
+              changer={(v) => modifier({ colonnes: v, ordre_colonnes: undefined })}
+            />
+          </Reglage>
+        ) : (
+          <Reglage libelle="Grouper par">
+            <Choix
+              valeur={t.vue.groupe ?? ''}
+              libelle="Grouper par"
+              inconnue={`${t.vue.groupe} (disparue)`}
+              entrees={[{ valeur: '', libelle: 'aucun groupement' }, ...entreesColonnes(groupablesTaches(t))]}
+              changer={(v) => modifier({ groupe: v || undefined })}
+            />
+          </Reglage>
+        )}
+        <Interrupteur libelle="Cases à cocher des autres pages" coche={!t.vue.sans_textes} changer={(v) => modifier({ sans_textes: v ? undefined : true })} />
+      </Section>
+      {candidats.length > 0 && (
+        <Section titre="Champs affichés" aide="En plus de l’échéance et des liens.">
+          {candidats.map((c) => (
+            <Visibilite
+              key={c.cle}
+              libelle={c.nom}
+              icone={ICONES[c.type]}
+              visible={champs.includes(c.cle)}
+              changer={(v) => modifier({ champs: v ? [...champs, c.cle] : champs.filter((x) => x !== c.cle) })}
+            />
+          ))}
+        </Section>
+      )}
+    </>
+  )
+}
+
+type Echeance = '' | Exclude<Periode, 'plus_tard'>
+
+/** Seconde barre, avec une base des tâches : liste ou kanban, échéance, filtres, tris, options. */
+function OutilsTaches(p: { t: BaseTaches; kanban: boolean; changerType: (kanban: boolean) => void; echeance: Echeance; changerEcheance: (e: Echeance) => void; modifier: (m: ModificationVueTaches) => void; consultation: boolean }) {
+  const { t, modifier } = p
+  const { schema } = t.depot
+  const filtres = t.vue.filtres ?? []
+  const tris = t.vue.tris ?? []
+  const premier = tris[0]
+  const nomTri = premier && (colonneDe(schema, premier.colonne)?.nom ?? premier.colonne)
+  return (
+    <div className="outils-taches">
+      <div className="echelles" role="group" aria-label="Présentation">
+        {[false, true].map((k) => (
+          <button key={String(k)} className={`discret outil ${p.kanban === k ? 'actif' : ''}`} aria-pressed={p.kanban === k} onClick={() => p.changerType(k)}>
+            <Icone de={k ? ICONES_VUES.kanban : List} taille={14} />
+            {k ? 'Kanban' : 'Liste'}
+          </button>
+        ))}
+      </div>
+      <span className="espaceur" />
+      {t.echeance && (
+        <Choix
+          valeur={p.echeance}
+          libelle="Filtrer par échéance"
+          entrees={[{ valeur: '', libelle: 'Toute échéance' }, ...(['retard', 'aujourdhui', 'semaine', 'sans'] as const).map((e) => ({ valeur: e, libelle: LIBELLES_PERIODES[e] }))]}
+          changer={(v) => p.changerEcheance(v as Echeance)}
+        />
+      )}
+      {!p.consultation && (
+        <>
+          <Panneau icone={ListFilter} libelle={filtres.length ? `${filtres.length} filtre${filtres.length > 1 ? 's' : ''}` : 'Filtrer'} actif={filtres.length > 0} large>
+            <EditeurFiltres schema={schema} filtres={filtres} changer={(f) => modifier({ filtres: f })} />
+          </Panneau>
+          <Panneau icone={premier ? (premier.sens === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown} libelle={premier ? `Tri : ${nomTri}${tris.length > 1 ? ` +${tris.length - 1}` : ''}` : 'Trier'} actif={premier !== undefined}>
+            <EditeurTris schema={schema} tris={tris} changer={(x) => modifier({ tris: x })} sansTri={t.echeance ? 'Aucun tri : par échéance' : undefined} />
+          </Panneau>
+          <OptionsTaches presentation={<OptionsPresentation t={t} modifier={modifier} />} />
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Options de « Toutes les tâches » : sa présentation, puis la base des tâches et ses colonnes, ou sa création. */
+function OptionsTaches({ presentation }: { presentation?: ReactNode }) {
   const { etat, espace } = useEspace()
   const lancer = useLancer()
   const [ouvert, setOuvert] = useState(false)
@@ -512,13 +629,14 @@ function OptionsTaches() {
   const fait = schema && config ? colonneDe(schema, config.fait) : undefined
   return (
     <>
-      <button ref={ancre} className={`discret outil ${config ? 'actif' : ''}`} onClick={() => setOuvert(true)}>
+      <button ref={ancre} className="discret outil" onClick={() => setOuvert(true)}>
         <Icone de={SlidersHorizontal} />
         Options
       </button>
       {ouvert && (
         <Flottant ancre={ancre.current} fermer={() => setOuvert(false)}>
           <div className="panneau">
+            {presentation}
             <Section titre="Base des tâches" aide="Chaque ligne de cette base est une tâche, en plus des cases à cocher des textes.">
               <Reglage libelle="Base">
                 <Choix
@@ -665,29 +783,53 @@ function TachesLiees(p: { base: string; ligne: LigneChargee; niveau: NiveauConte
 const normaliser = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /**
- * « Toutes les tâches » : les cases de toutes les pages de l'espace, par base
- * puis par ligne. Une tâche cochée ici reste affichée jusqu'au départ de la
- * page, même si le filtre « À faire » la cacherait : elle ne fuit pas sous le clic.
+ * « Toutes les tâches » : la base des tâches en liste ou en kanban, puis les
+ * cases des pages de l'espace, par base et par ligne. Une tâche touchée ici
+ * reste affichée malgré « À faire » et les filtres, jusqu'au départ de la page
+ * ou au changement de filtre : elle ne fuit pas sous le clic. Une page s'ouvre
+ * à droite, sans quitter la liste.
  */
-export function ToutesLesTaches({ ouvrir }: { ouvrir: Ouvrir }) {
+export function ToutesLesTaches() {
   const { etat, espace } = useEspace()
   const lancer = useLancer()
   const consultation = useModeConsultation()
+  const aujourdhui = useAujourdhui()
   const [message, signaler] = useMessage()
   const [toutes, setToutes] = useState(false)
   const [recherche, setRecherche] = useState('')
+  const [periode, setPeriode] = useState<Echeance>('')
+  /** Liste ou kanban le temps d'une consultation : rien n'y est écrit. */
+  const [kanbanLu, setKanbanLu] = useState<boolean | null>(null)
   const [gardees, setGardees] = useState<ReadonlySet<string>>(new Set())
   const garder = (cle: string) => setGardees((g) => new Set([...g, cle]))
+  const oublier = () => setGardees(new Set())
   const cherche = normaliser(recherche.trim())
   const r = useBaseTaches()
   const t = r?.ok ? r.taches : null
+  const kanban = t !== null && ((consultation ? kanbanLu : null) ?? t.vue.type === 'kanban')
+  const modifier = (m: ModificationVueTaches) => {
+    if ('filtres' in m) oublier()
+    void lancer(espace.modifierVueTaches(m))
+  }
   // La base des tâches vient en premier, ses lignes comme des tâches : elle ne revient pas parmi les autres.
   const ordre = [...etat.groupes.flatMap((g) => g.bases), ...etat.horsGroupe].filter((id) => id !== t?.base)
   let restantes = 0
   let total = 0
 
-  // Base des tâches : en arbre (sous-tâches sous leur parente), filtré par « À faire » et la recherche.
-  const arbre = t ? arbreComplet(t, lignesTaches(etat, t)) : []
+  const filtres = t?.vue.filtres ?? []
+  const echeanceVoulue = t?.echeance ? periode : ''
+  const filtrage = filtres.length > 0 || echeanceVoulue !== ''
+  const faite = (l: LigneChargee) => estFaite(t!, l) && !gardees.has(`${t!.base}/${l.id}`)
+  const passeFiltres = (l: LigneChargee) => {
+    if (!filtres.every((f) => correspond(l, t!.depot.schema, f, { aujourdhui }))) return false
+    if (echeanceVoulue === '') return true
+    // Une tâche faite n'est plus en retard.
+    return periodeDe(echeanceDe(t!, l), aujourdhui) === echeanceVoulue && !(echeanceVoulue === 'retard' && estFaite(t!, l))
+  }
+
+  // Base des tâches : en arbre (sous-tâches sous leur parente), filtré par « À faire », les filtres et la recherche.
+  const lignes = t ? lignesTaches(etat, t) : []
+  const arbre = t ? arbreComplet(t, lignes) : []
   if (t) {
     const c = compterArbre(t, arbre)
     total += c.total
@@ -695,20 +837,32 @@ export function ToutesLesTaches({ ouvrir }: { ouvrir: Ouvrir }) {
   }
   const caseVisible = (l: LigneChargee, x: Tache) => toutes || !x.faite || gardees.has(`${t!.base}/${l.id}/${x.ligne}`)
   const casesTrouvees = (l: LigneChargee) => lireTaches(l.corps).filter((x) => caseVisible(l, x) && normaliser(texteSimple(x.texte)).includes(cherche))
-  const arbreVisible = t
-    ? filtrerArbre(
-        arbre,
-        (l) => toutes || !estFaite(t, l) || gardees.has(`${t.base}/${l.id}`) || casesTrouvees(l).some((x) => !x.faite),
-        (l) => cherche === '' || normaliser(titreDe(t.depot, l)).includes(cherche) || casesTrouvees(l).length > 0,
-      )
-    : []
+  const garde = (l: LigneChargee) => gardees.has(`${t!.base}/${l.id}`) || ((toutes || !estFaite(t!, l) || casesTrouvees(l).some((x) => !x.faite)) && passeFiltres(l))
+  const trouvee = (l: LigneChargee) => cherche === '' || normaliser(titreDe(t!.depot, l)).includes(cherche) || casesTrouvees(l).length > 0
+  const arbreVisible = t && !kanban ? filtrerArbre(arbre, garde, trouvee) : []
+  // Kanban : chaque tâche est une carte, sous-tâches comprises.
+  const cartes = t && kanban ? trierTaches(t, lignes.filter((l) => garde(l) && trouvee(l))) : []
+  const rien = arbreVisible.length === 0 && cartes.length === 0
   // Les cases d'une tâche : toutes celles du filtre si la tâche (ou une parente) est trouvée par son titre, sinon celles qui correspondent.
   const casesDe = (l: LigneChargee) => {
     const visibles = lireTaches(l.corps).filter((x) => caseVisible(l, x))
     return cherche === '' || normaliser(titreDe(t!.depot, l)).includes(cherche) ? visibles : visibles.filter((x) => normaliser(texteSimple(x.texte)).includes(cherche))
   }
+  const groupes = t && !kanban
+    ? grouperTaches(t, arbreVisible, {
+        aujourdhui,
+        echeance: (l) => echeanceDe(t, l),
+        faite,
+        titre: (c) => (id) => (c?.type === 'relation' ? titreLie(etat, c.cible, id) : null),
+        origine: (c) => champRemonte(etat, t.base, c),
+      })
+    : null
+  const valeursCreation = (): Modifications => ({
+    ...(t && valeursHeritees(t.depot.schema, filtres)),
+    ...(t?.echeance && echeanceVoulue === 'aujourdhui' && { [t.echeance.cle]: aujourdhui }),
+  })
 
-  const bases = ordre.flatMap((id) => {
+  const bases = (t?.vue.sans_textes ? [] : ordre).flatMap((id) => {
     const depot = etat.bases.get(id)?.depot
     if (!depot) return []
     const lignes = depot.lignes().flatMap((l) => {
@@ -724,83 +878,156 @@ export function ToutesLesTaches({ ouvrir }: { ouvrir: Ouvrir }) {
     })
     return lignes.length > 0 ? [{ id, depot, lignes }] : []
   })
+  // Une case n'a ni échéance ni champ : un filtre posé ne peut pas la retenir. On le dit plutôt que de la perdre.
+  const casesCachees = filtrage && !(filtres.length === 0 && echeanceVoulue === 'sans')
+  const nbCachees = casesCachees ? bases.reduce((n, b) => n + b.lignes.reduce((m, x) => m + x.visibles.length, 0), 0) : 0
+  const affichees = casesCachees ? [] : bases
+
+  // ↑ ↓ dans la page ouverte : les tâches dans l'ordre affiché.
+  const parId = new Map(lignes.map((l) => [l.id, l]))
+  const affiches = kanban ? cartes : idsArbre(groupes ? groupes.flatMap((g) => g.noeuds) : arbreVisible).flatMap((id) => parId.get(id) ?? [])
+  const { page, ouvrir, pleinEcran, basculerPleinEcran, fermer } = usePageOuverte(t && { base: t.base, lignesVue: affiches.map((ligne) => ({ ligne, sortira: false })) })
+
+  const arbreDe = (noeuds: readonly NoeudTache[]) => <ArbreTaches t={t!} noeuds={noeuds} ouvrir={ouvrir} cases={casesDe} garder={garder} />
+  const colonne = t && kanban ? colonneKanban(t) : null
+  const vueKanban = t && colonne && {
+    ...vueParDefaut(),
+    id: 'taches',
+    type: 'kanban' as const,
+    groupe: colonne.cle,
+    ...(t.vue.ordre_colonnes && { ordreGroupes: t.vue.ordre_colonnes }),
+    champsCarte: [...(t.echeance ? [t.echeance] : []), ...relationsAffichees(t), ...champsTaches(t)].filter((c) => c.cle !== colonne.cle).map((c) => c.cle),
+  }
 
   return (
-    <div className="toutes-taches">
-      <h1>Toutes les tâches</h1>
-      {r && !r.ok && (
-        <p className="invalide">
-          <Icone de={TriangleAlert} className="alerte" />
-          Base des tâches : {r.erreur}
-        </p>
-      )}
-      <div className="barre-taches">
-        <div className="onglets">
-          <div className={`onglet ${toutes ? '' : 'actif'}`} onClick={() => setToutes(false)} role="button" aria-pressed={!toutes}>
-            À faire <span className="discret">{restantes}</span>
-          </div>
-          <div className={`onglet ${toutes ? 'actif' : ''}`} onClick={() => setToutes(true)} role="button" aria-pressed={toutes}>
-            Toutes
-          </div>
-        </div>
-        <label className="recherche-taches">
-          <Icone de={Search} />
-          <input value={recherche} placeholder="Chercher une tâche ou une page" aria-label="Chercher une tâche" onChange={(e) => setRecherche(e.target.value)} />
-        </label>
-        {!consultation && <OptionsTaches />}
-      </div>
-      {t && (
-        <section className="taches-base base-des-taches">
-          <h2>{t.depot.schema.nom}</h2>
-          <DonneesDe schema={t.depot.schema}>
-            <SaisieTache
-              t={t}
-              ajouter={(texte, liens) =>
-                void lancer(espace.creerTache(texte, liens).then((x) => {
-                  const m = texteRelations(x.relationsCreees)
-                  if (m) signaler(m)
-                }))
-              }
-            />
-            {message && <p className="discret message-taches" role="status">{message}</p>}
-            {arbreVisible.length > 0 && <ArbreTaches t={t} noeuds={arbreVisible} ouvrir={ouvrir} cases={casesDe} apresCoche={garder} />}
-          </DonneesDe>
-        </section>
-      )}
-      {bases.length === 0 && arbreVisible.length === 0 && (
-        <p className="discret vide-taches">
-          <Icone de={ListChecks} />
-          {cherche !== ''
-            ? 'Aucune tâche ne correspond.'
-            : total === 0
-              ? t
-                ? 'Aucune tâche pour l’instant.'
-                : 'Aucune tâche dans l’espace. Tape « / » puis Tâche dans le contenu d’une page, ou crée une base Tâches dans Options.'
-              : 'Rien à faire : toutes les tâches sont cochées.'}
-        </p>
-      )}
-      {bases.map(({ id, depot, lignes }) => (
-        <section key={id} className="taches-base">
-          <h2>{depot.schema.nom}</h2>
-          <DonneesDe schema={depot.schema}>
-            {lignes.map(({ l, titre, visibles, faites, total }) => (
-              <div key={l.id} className="bloc-taches">
-                <div className="entete-contenu">
-                  <button className="titre-contenu" onClick={() => ouvrir(id, l.id)} title="Ouvrir la page">
-                    {titre}
-                  </button>
-                  <span className="compte-taches">
-                    {faites}/{total}
-                  </span>
-                </div>
-                <div className="detail-taches">
-                  <ListeTaches depot={depot} ligne={l} taches={visibles} apresCoche={(x) => garder(`${id}/${l.id}/${x.ligne}`)} />
-                </div>
+    <div className={`zone-vue ${page ? 'avec-page' : ''} ${pleinEcran ? 'page-plein-ecran' : ''}`}>
+      <div className="zone-tableau">
+        <div className={`toutes-taches ${kanban ? 'en-kanban' : ''}`}>
+          <h1>Toutes les tâches</h1>
+          {r && !r.ok && (
+            <p className="invalide">
+              <Icone de={TriangleAlert} className="alerte" />
+              Base des tâches : {r.erreur}
+            </p>
+          )}
+          <div className="barre-taches">
+            <div className="onglets">
+              <div className={`onglet ${toutes ? '' : 'actif'}`} onClick={() => setToutes(false)} role="button" aria-pressed={!toutes}>
+                À faire <span className="discret">{restantes}</span>
               </div>
-            ))}
-          </DonneesDe>
-        </section>
-      ))}
+              <div className={`onglet ${toutes ? 'actif' : ''}`} onClick={() => setToutes(true)} role="button" aria-pressed={toutes}>
+                Toutes
+              </div>
+            </div>
+            <label className="recherche-taches">
+              <Icone de={Search} />
+              <input value={recherche} placeholder="Chercher une tâche ou une page" aria-label="Chercher une tâche" onChange={(e) => setRecherche(e.target.value)} />
+            </label>
+            {!consultation && !t && <OptionsTaches />}
+          </div>
+          {t && (
+            <OutilsTaches
+              t={t}
+              kanban={kanban}
+              changerType={(k) => (consultation ? setKanbanLu(k) : modifier({ type: k ? 'kanban' : undefined }))}
+              echeance={echeanceVoulue}
+              changerEcheance={(e) => {
+                oublier()
+                setPeriode(e)
+              }}
+              modifier={modifier}
+              consultation={consultation}
+            />
+          )}
+          {t && (
+            <section className="taches-base base-des-taches">
+              <h2>{t.depot.schema.nom}</h2>
+              <DonneesDe schema={t.depot.schema}>
+                <SaisieTache
+                  t={t}
+                  ajouter={(texte, liens) =>
+                    void lancer(espace.creerTache(texte, liens, valeursCreation()).then((x) => {
+                      garder(`${t.base}/${x.ligne.id}`)
+                      const m = texteRelations(x.relationsCreees)
+                      if (m) signaler(m)
+                    }))
+                  }
+                />
+                {message && <p className="discret message-taches" role="status">{message}</p>}
+                {vueKanban && colonne ? (
+                  <Kanban
+                    espace={espace}
+                    base={t.base}
+                    depot={t.depot}
+                    vue={vueKanban}
+                    modifierVue={(m) => 'ordreGroupes' in m && modifier({ ordre_colonnes: m.ordreGroupes })}
+                    lignesVue={cartes.map((ligne) => ({ ligne, sortira: false }))}
+                    valeursCreation={valeursCreation}
+                    retenir={(id) => garder(`${t.base}/${id}`)}
+                    ouvrir={(l) => ouvrir(t.base, l.id)}
+                    nomGroupe={(g) => libelleGroupe(t, colonne, g)}
+                  />
+                ) : groupes ? (
+                  groupes.map((g) => (
+                    <div key={g.cle} className="groupe-taches" role="group" aria-label={g.libelle}>
+                      <h3>
+                        {g.couleur ? <Pastille label={g.libelle} couleur={g.couleur} /> : g.libelle}
+                        <span className="discret compte-groupe">{g.noeuds.length}</span>
+                      </h3>
+                      {arbreDe(g.noeuds)}
+                    </div>
+                  ))
+                ) : (
+                  arbreVisible.length > 0 && arbreDe(arbreVisible)
+                )}
+                {rien && filtrage && <p className="discret vide-contenus">Aucune tâche ne passe les filtres.</p>}
+              </DonneesDe>
+            </section>
+          )}
+          {nbCachees > 0 && (
+            <p className="discret cases-cachees">
+              {nbCachees > 1 ? `${nbCachees} cases à cocher d’autres pages ne sont pas affichées : elles n’ont` : '1 case à cocher d’une autre page n’est pas affichée : elle n’a'} ni échéance ni champ à filtrer.
+            </p>
+          )}
+          {affichees.length === 0 && rien && !filtrage && (
+            <p className="discret vide-taches">
+              <Icone de={ListChecks} />
+              {cherche !== ''
+                ? 'Aucune tâche ne correspond.'
+                : total === 0
+                  ? t
+                    ? 'Aucune tâche pour l’instant.'
+                    : 'Aucune tâche dans l’espace. Tape « / » puis Tâche dans le contenu d’une page, ou crée une base Tâches dans Options.'
+                  : 'Rien à faire : toutes les tâches sont cochées.'}
+            </p>
+          )}
+          {affichees.map(({ id, depot, lignes }) => (
+            <section key={id} className="taches-base">
+              <h2>{depot.schema.nom}</h2>
+              <DonneesDe schema={depot.schema}>
+                {lignes.map(({ l, titre, visibles, faites, total }) => (
+                  <div key={l.id} className="bloc-taches">
+                    <div className="entete-contenu">
+                      <button className="titre-contenu" onClick={() => ouvrir(id, l.id)} title="Ouvrir la page">
+                        {titre}
+                      </button>
+                      <span className="compte-taches">
+                        {faites}/{total}
+                      </span>
+                    </div>
+                    <div className="detail-taches">
+                      <ListeTaches depot={depot} ligne={l} taches={visibles} apresCoche={(x) => garder(`${id}/${l.id}/${x.ligne}`)} />
+                    </div>
+                  </div>
+                ))}
+              </DonneesDe>
+            </section>
+          ))}
+        </div>
+      </div>
+      {page && (
+        <Page key={`${page.base}/${page.id}`} base={page.base} id={page.id} pleinEcran={pleinEcran} basculerPleinEcran={basculerPleinEcran} fermer={fermer} ouvrir={ouvrir} />
+      )}
     </div>
   )
 }
