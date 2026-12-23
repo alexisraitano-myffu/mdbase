@@ -380,7 +380,8 @@ button:hover { background: var(--survol); }
 .recherche-option:focus { border-color: var(--accent); }
 .confirmation { padding: 6px 8px; max-width: 300px; }
 .confirmation p { margin: 0.4rem 0; }
-.ligne-option { justify-content: space-between; cursor: default; }
+.ligne-option { cursor: default; }
+.ligne-option .renommer-option { margin-left: auto; }
 .boutons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 0.5rem; }
 .danger { background: var(--rouge); border-color: var(--rouge); color: var(--sur-accent); }
 .danger:hover { background: var(--rouge-fort); }
@@ -1529,6 +1530,12 @@ button.lien { background: none; border: none; padding: 0; color: var(--accent); 
 .recherche-documents input { flex: 1; min-width: 0; border: none; outline: none; background: none; padding: 0; box-shadow: none; font: inherit; color: var(--texte); }
 .recherche-documents input:focus, .recherche-documents input:focus-visible { outline: none; box-shadow: none; border: none; }
 .recherche-documents:focus-within { border-color: var(--bordure-forte); }
+.tete-documents { display: flex; align-items: center; gap: 6px; }
+.tete-documents .recherche-documents { flex: 1; min-width: 0; }
+.correction-document { display: flex; flex-direction: column; gap: 0.6rem; }
+.correction-document label { display: flex; flex-direction: column; gap: 3px; font-size: 0.85em; color: var(--discret); }
+.correction-document input { width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; border: 1px solid var(--bordure); border-radius: 8px; padding: 6px 9px; background: var(--fond); color: var(--texte); }
+.correction-document .boutons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 0; }
 .filtre-remplaces { margin: 0; font-size: 0.85em; color: var(--texte-doux); }
 .titre-section.mois-documents { padding: 0; margin: 0; }
 .mois-documents::first-letter { text-transform: uppercase; }

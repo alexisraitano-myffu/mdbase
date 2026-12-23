@@ -73,6 +73,32 @@ describe('documents', () => {
   })
 })
 
+describe('documents à la main', () => {
+  it('ajouter sans passer par l’inbox : fichier daté, id dédoublonné', async () => {
+    const { a, espace } = await ouvrir()
+    const c = espace.assistant.connaissance
+    const d = { titre: 'CR comité', texte: 'Budget validé.', source: 'cr.docx', date: '2026-10-07', lignes: [] }
+    expect(await c.ajouterDocument(d, '2026-10-07T09:15')).toBe('2026-10-07--cr-comite')
+    expect(await c.ajouterDocument(d, '2026-10-07T09:16')).toBe('2026-10-07--cr-comite-2')
+    expect(await a.lire('_assistant/documents/2026-10-07--cr-comite.md')).toContain('Budget validé.')
+    expect((await c.lire()).documents).toHaveLength(2)
+  })
+
+  it('corriger : titre, date et lignes changent ; nom du fichier, texte et clé inconnue restent', async () => {
+    const chemin = '_assistant/documents/2026-09-30--s40.md'
+    const { a, espace } = await ouvrir({ [chemin]: '---\ntitre: S40\ndate: 2026-09-30\nperso: gardé # note\nlignes: [projets/p0000001]\n---\n\nTexte  exact.\n\n' })
+    const c = espace.assistant.connaissance
+    await c.corrigerDocument('2026-09-30--s40', { titre: 'Point S40', date: '2026-10-01', lignes: ['taches/t0000001', 'projets/p0000001'] })
+    const texte = await a.lire(chemin)
+    expect(texte).toContain('perso: gardé # note')
+    expect(texte.endsWith('---\n\nTexte  exact.\n\n')).toBe(true)
+    expect((await c.lire()).documents[0]).toMatchObject({ id: '2026-09-30--s40', titre: 'Point S40', date: '2026-10-01', lignes: ['taches/t0000001', 'projets/p0000001'] })
+    await c.corrigerDocument('2026-09-30--s40', { titre: 'Point S40', date: '2026-10-01', lignes: [] })
+    expect(await a.lire(chemin)).not.toContain('lignes')
+    await expect(c.corrigerDocument('2026-09-30--s40', { titre: ' ', date: '2026-10-01', lignes: [] })).rejects.toThrow(/titre/)
+  })
+})
+
 describe('inbox', () => {
   it('une demande ordinaire peut lire l’inbox quand elle n’est pas vide', async () => {
     const { espace } = await ouvrir()

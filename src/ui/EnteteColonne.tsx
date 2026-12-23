@@ -7,7 +7,7 @@ import { useLancer } from './actions'
 import { useEspace } from './contexte-espace'
 import { EditeurFormule } from './EditeurFormule'
 import { Flottant } from './flottant'
-import { ArrowRight, ChevronRight, Clock, Plus, TriangleAlert, X } from 'lucide-react'
+import { ArrowRight, ChevronRight, Clock, Pencil, Plus, TriangleAlert, X } from 'lucide-react'
 import { Icone, ICONES } from './icones'
 import { Pastille } from './cellules'
 import { Choix } from './Choix'
@@ -201,16 +201,36 @@ export function MenuColonne({
   )
 }
 
-/** Options d'une colonne à choix : en retirer une, avec une option de remplacement pour les lignes qui l'ont (spec §3). */
+/** Options d'une colonne à choix : en renommer une, ou en retirer une, avec une option de remplacement pour les lignes qui l'ont (spec §3). */
 function OptionsColonne({ espace, base, depot, colonne, fermer, ancre }: { espace: DepotEspace; base: string; depot: DepotBase; colonne: ColonneChoix; fermer: () => void; ancre: HTMLElement | null }) {
   const lancer = useLancer()
   const [aRetirer, setARetirer] = useState<string | null>(null)
   const [remplacement, setRemplacement] = useState('')
-  if (aRetirer !== null) {
-    const touchees = depot.lignes().filter((l) => {
+  const [aRenommer, setARenommer] = useState<string | null>(null)
+  const avec = (label: string) =>
+    depot.lignes().filter((l) => {
       const v = l.cellules[colonne.cle]
-      return v?.etat === 'ok' && (Array.isArray(v.valeur) ? v.valeur.includes(aRetirer) : v.valeur === aRetirer)
+      return v?.etat === 'ok' && (Array.isArray(v.valeur) ? v.valeur.includes(label) : v.valeur === label)
     }).length
+  if (aRenommer !== null) {
+    return (
+      <Flottant ancre={ancre} fermer={fermer}>
+        <RenommerOption
+          label={aRenommer}
+          autres={colonne.options.map((o) => o.label).filter((l) => l !== aRenommer)}
+          touchees={avec(aRenommer)}
+          apercu={espace.apercuRenommage(base, colonne.cle, aRenommer)}
+          annuler={() => setARenommer(null)}
+          renommer={(nouveau) => {
+            void lancer(espace.renommerOption(base, colonne.cle, aRenommer, nouveau))
+            fermer()
+          }}
+        />
+      </Flottant>
+    )
+  }
+  if (aRetirer !== null) {
+    const touchees = avec(aRetirer)
     const autres = colonne.options.filter((o) => o.label !== aRetirer)
     return (
       <Flottant ancre={ancre} fermer={fermer}>
@@ -253,12 +273,47 @@ function OptionsColonne({ espace, base, depot, colonne, fermer, ancre }: { espac
       {colonne.options.map((o) => (
         <div key={o.label} className="option ligne-option">
           <Pastille label={o.label} couleur={o.couleur} />
+          <button className="discret renommer-option" title={`Renommer « ${o.label} »`} aria-label={`Renommer l’option « ${o.label} »`} onClick={() => setARenommer(o.label)}>
+            <Icone de={Pencil} taille={13} />
+          </button>
           <button className="discret" title={`Retirer « ${o.label} »`} aria-label={`Retirer l’option « ${o.label} »`} onClick={() => (setRemplacement(''), setARetirer(o.label))}>
             <Icone de={X} taille={14} />
           </button>
         </div>
       ))}
     </Flottant>
+  )
+}
+
+/** Nouveau libellé d'une option : dit combien de lignes sont réécrites, ce qui suit et ce qui reste à corriger (spec §3). */
+function RenommerOption(p: { label: string; autres: string[]; touchees: number; apercu: { suivis: string[]; aVerifier: string[] }; annuler: () => void; renommer: (nouveau: string) => void }) {
+  const [nom, setNom] = useState(p.label)
+  const nouveau = nom.trim()
+  const pris = p.autres.includes(nouveau)
+  const pret = nouveau !== '' && nouveau !== p.label && !pris
+  return (
+    <form
+      className="confirmation"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (pret) p.renommer(nouveau)
+      }}
+    >
+      <strong>Renommer « {p.label} »</strong>
+      <input className="recherche-option" autoFocus aria-label="Nouveau libellé" value={nom} onChange={(e) => setNom(e.target.value)} onFocus={(e) => e.target.select()} />
+      {pris && <p className="invalide">Une option « {nouveau} » existe déjà.</p>}
+      <p>{p.touchees === 0 ? 'Aucune ligne ne l’a.' : `${p.touchees} ligne${p.touchees > 1 ? 's seront réécrites' : ' sera réécrite'}, sans annulation possible.`}</p>
+      {p.apercu.suivis.length > 0 && <p className="discret">Suivent aussi : {p.apercu.suivis.join(', ')}</p>}
+      {p.apercu.aVerifier.length > 0 && <p className="invalide">À corriger à la main : {p.apercu.aVerifier.join(', ')}</p>}
+      <div className="boutons">
+        <button type="button" onClick={p.annuler}>
+          Annuler
+        </button>
+        <button type="submit" className="principal" disabled={!pret}>
+          Renommer
+        </button>
+      </div>
+    </form>
   )
 }
 

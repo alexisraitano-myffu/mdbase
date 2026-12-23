@@ -225,6 +225,44 @@ export class ConnaissanceAssistant {
     return this.enFile(() => this.supprimerSiPresent(joindre(DOSSIER_INBOX, `${element}.md`)))
   }
 
+  /** Range un document sans passer par l'inbox ; `maintenant` : AAAA-MM-JJTHH:MM. Renvoie son id. */
+  ajouterDocument(d: Omit<DocumentConnaissance, 'id' | 'ajoute' | 'remplacePar'>, maintenant: string): Promise<string> {
+    return this.enFile(() => this.rangerDocument(d, maintenant))
+  }
+
+  /**
+   * Corrige titre, date et lignes concernées. Le nom du fichier ne change pas
+   * (les documents qu'il remplace le citent), ni son texte, ni une clé inconnue.
+   */
+  corrigerDocument(id: string, c: Pick<DocumentConnaissance, 'titre' | 'date' | 'lignes'>): Promise<void> {
+    return this.enFile(async () => {
+      if (c.titre.trim() === '') throw new Error('Un document a besoin d’un titre')
+      if (!DATE.test(c.date)) throw new Error('Un document a besoin d’une date')
+      const chemin = joindre(DOSSIER_DOCUMENTS, `${id}.md`)
+      const texte = await this.adaptateur.lire(chemin)
+      const m = ENTETE.exec(texte)
+      const entete = parseDocument(m?.[1] ?? '')
+      if (!m || entete.errors.length > 0 || !estObjet(entete.toJS())) {
+        await this.adaptateur.ecrire(chemin, ecrireDocument({ ...lireDocument(id, texte), titre: c.titre.trim(), date: c.date, lignes: c.lignes }))
+        return
+      }
+      entete.set('titre', c.titre.trim())
+      entete.set('date', c.date)
+      if (c.lignes.length > 0) entete.set('lignes', c.lignes)
+      else entete.delete('lignes')
+      await this.adaptateur.ecrire(chemin, `---\n${entete.toString().trimEnd()}\n---\n${m[2]!}`)
+    })
+  }
+
+  private async rangerDocument(d: Omit<DocumentConnaissance, 'id' | 'ajoute' | 'remplacePar'>, maintenant: string): Promise<string> {
+    const existants = new Set((await this.lister(DOSSIER_DOCUMENTS)).map((n) => n.replace(/\.md$/, '')))
+    const base = `${d.date}--${slug(d.titre).slice(0, 60) || 'document'}`
+    let id = base
+    for (let i = 2; existants.has(id); i++) id = `${base}-${i}`
+    await this.adaptateur.ecrire(joindre(DOSSIER_DOCUMENTS, `${id}.md`), ecrireDocument({ ...d, id, ajoute: maintenant }))
+    return id
+  }
+
   /** Supprime un document rangé ; ceux qu'il remplaçait redeviennent à jour. */
   supprimerDocument(id: string): Promise<void> {
     return this.enFile(async () => {
@@ -280,12 +318,7 @@ export class ConnaissanceAssistant {
         const signale = bilan.incoherences.filter((i) => !i.source || i.source === a.element).map((i) => `À vérifier : ${i.constat}`)
         let document: string | undefined
         if (a.garder) {
-          const existants = new Set((await this.lister(DOSSIER_DOCUMENTS)).map((n) => n.replace(/\.md$/, '')))
-          const base = `${a.date}--${slug(a.titre).slice(0, 60) || 'document'}`
-          let id = base
-          for (let i = 2; existants.has(id); i++) id = `${base}-${i}`
-          const doc: DocumentConnaissance = { id, titre: a.titre, date: a.date, ajoute: maintenant, lignes: a.lignes, texte: element.texte, ...(element.source ? { source: element.source } : {}) }
-          await this.adaptateur.ecrire(joindre(DOSSIER_DOCUMENTS, `${id}.md`), ecrireDocument(doc))
+          const id = await this.rangerDocument({ titre: a.titre, date: a.date, lignes: a.lignes, texte: element.texte, ...(element.source ? { source: element.source } : {}) }, maintenant)
           for (const r of a.remplace) {
             const cheminR = joindre(DOSSIER_DOCUMENTS, `${r.id}.md`)
             const texteR = await this.lireOuNull(cheminR)

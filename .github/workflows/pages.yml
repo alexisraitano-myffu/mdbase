@@ -12,8 +12,9 @@ permissions:
   pages: write
   id-token: write
 
+# Une file par branche ou PR : ouvrir une PR n'annule plus la publication de main.
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

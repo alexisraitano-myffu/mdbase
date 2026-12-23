@@ -215,7 +215,7 @@ export function OngletTaches(p: { base: string; depot: DepotBase; ligne: LigneCh
   )
 }
 
-type LienSaisi = { base: string; id: string; titre: string }
+export type LienSaisi = { base: string; id: string; titre: string }
 
 /** Lignes de toutes les bases (sauf `sauf`) dont le titre contient `texte`, pour « @ » et « Lier ». */
 function lignesAProposer(etat: EtatEspace, sauf: string, texte: string, max = 8): LienSaisi[] {
@@ -335,31 +335,56 @@ function relationsAffichees(t: BaseTaches) {
   return t.depot.schema.colonnes.filter((c): c is ColonneRelation => c.type === 'relation' && c.cible !== t.base)
 }
 
+/** Menu qui cherche une ligne dans toutes les bases (sauf `sauf`), au clavier comme à la souris. */
+export function ChercherLigne(p: { ancre: HTMLElement | null; sauf: string; choisir: (l: LienSaisi) => void; fermer: () => void }) {
+  const { etat } = useEspace()
+  const [recherche, setRecherche] = useState('')
+  const [active, setActive] = useState(0)
+  const propositions = lignesAProposer(etat, p.sauf, recherche, 30)
+  return (
+    <Flottant ancre={p.ancre} fermer={p.fermer}>
+      <input
+        className="recherche-option"
+        autoFocus
+        placeholder="Chercher une ligne à lier"
+        value={recherche}
+        onChange={(e) => {
+          setRecherche(e.target.value)
+          setActive(0)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            if (propositions.length > 0) setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : propositions.length - 1)) % propositions.length)
+          } else if (e.key === 'Enter' && propositions[active]) {
+            e.preventDefault()
+            p.choisir(propositions[active])
+          }
+        }}
+      />
+      <PropositionsLignes propositions={propositions} active={active} choisir={p.choisir} />
+    </Flottant>
+  )
+}
+
 /** Liens d'une tâche : une pastille par relation remplie (clic : le sélecteur habituel), et « Lier » vers n'importe quelle base. */
 function LiensTache(p: { t: BaseTaches; ligne: LigneChargee; signaler: (m: string) => void }) {
-  const { etat, espace } = useEspace()
+  const { espace } = useEspace()
   const lancer = useLancer()
   const lecture = useConsultation()
   const ancre = useRef<HTMLButtonElement>(null)
   const [ouvert, setOuvert] = useState(false)
-  const [recherche, setRecherche] = useState('')
-  const [active, setActive] = useState(0)
   const remplies = relationsAffichees(p.t).filter((c) => {
     const v = p.ligne.cellules[c.cle]
     return v?.etat === 'ok' && Array.isArray(v.valeur) && v.valeur.length > 0
   })
-  const fermer = () => {
-    setOuvert(false)
-    setRecherche('')
-  }
   const choisir = (l: LienSaisi) => {
-    fermer()
+    setOuvert(false)
     void lancer(espace.lierTache(p.ligne.id, l.base, l.id).then((x) => {
       const m = texteRelations(x.relationCreee ? [x.relationCreee] : [])
       if (m) p.signaler(m)
     }))
   }
-  const propositions = ouvert ? lignesAProposer(etat, p.t.base, recherche, 30) : []
   return (
     <span className="liens-tache">
       {remplies.map((c) => (
@@ -373,30 +398,7 @@ function LiensTache(p: { t: BaseTaches; ligne: LigneChargee; signaler: (m: strin
           {remplies.length === 0 && 'Lier'}
         </button>
       )}
-      {ouvert && (
-        <Flottant ancre={ancre.current} fermer={fermer}>
-          <input
-            className="recherche-option"
-            autoFocus
-            placeholder="Chercher une ligne à lier"
-            value={recherche}
-            onChange={(e) => {
-              setRecherche(e.target.value)
-              setActive(0)
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault()
-                if (propositions.length > 0) setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : propositions.length - 1)) % propositions.length)
-              } else if (e.key === 'Enter' && propositions[active]) {
-                e.preventDefault()
-                choisir(propositions[active])
-              }
-            }}
-          />
-          <PropositionsLignes propositions={propositions} active={active} choisir={choisir} />
-        </Flottant>
-      )}
+      {ouvert && <ChercherLigne ancre={ancre.current} sauf={p.t.base} choisir={choisir} fermer={() => setOuvert(false)} />}
     </span>
   )
 }

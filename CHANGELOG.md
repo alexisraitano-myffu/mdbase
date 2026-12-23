@@ -158,6 +158,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - Assistant IA et serveur MCP : outil `changer_type_colonne`, sans perte de valeurs (texte vers choix, choix unique vers multiple, et l'inverse si chaque ligne n'a qu'une valeur). Les filtres sont traduits pour retenir les mêmes lignes.
 - Serveur MCP : l'inbox (`lire_inbox`, `classer_element`, `laisser_en_attente`) et les documents (`chercher_documents`, `lire_document`). Un élément traité passe dans l'historique avec son bilan. L'assistant de l'app peut aussi lire l'inbox sur une demande ordinaire.
 - `decrire_espace` : groupes de la barre latérale, nombre de lignes par base, nombre d'éléments de l'inbox.
+- Menu d'une colonne à choix, « Options » : renommer une option, avec le nombre de lignes réécrites, les réglages qui suivent et ce qui reste à corriger à la main.
+- Panneau Documents : ajouter un fichier sans passer par l'inbox, et corriger le titre, la date et les lignes concernées d'un document.
 
 ### Changed
 - Une base Jira neuve écrit ses colonnes une par ligne dans `_schema.yaml` (elles étaient toutes sur une seule ligne).
@@ -237,3 +239,4 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - Les menus flottants (select, en-têtes) sont rendus hors du tableau : ils pouvaient apparaître décalés ou coupés dans les lignes.
 - Un menu ouvert dans un panneau ou une fenêtre (liste de choix dans « Filtrer », dans l'import CSV) ne ferme plus ce panneau, et Échap ne ferme que le dernier ouvert.
 - Les outils d'un bloc de dashboard étroit ne passent plus sur deux lignes.
+- CI : ouvrir une PR n'annule plus la publication du site en cours.
